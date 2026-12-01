@@ -5,7 +5,7 @@ Add live chat to an existing React Native app in about 15 minutes. Do the steps 
 
 **You need from ReveChat:** your **Account ID** (for example `2088935`).
 
-**SDK versions:** Android `3.4.8_stc`, iOS `ReveChatSDK 3.1.0-stc-uat`. Each one connects to both the STC production and UAT
+**SDK versions:** Android `3.4.9_stc`, iOS `ReveChatSDK 3.1.1-stc`. Each one connects to both the STC production and UAT
 servers; see *Production or UAT* below.
 
 Works with React Native 0.73 or later, New Architecture and Hermes included. Not for Expo Go (use a development build).
@@ -15,14 +15,14 @@ Works with React Native 0.73 or later, New Architecture and Hermes included. Not
 ## Step 1. Install
 
 ```sh
-npm install git+ssh://git@github.com/revechatmobile/react-native-revechat-stc-uat.git#v0.1.1
+npm install git+ssh://git@github.com/revechatmobile/react-native-revechat-stc-uat.git#v0.1.2
 ```
 
 Autolinking does the rest. There is nothing to add to `MainApplication` or `AppDelegate`.
 
 ---
 
-## Step 2. Android (4 edits)
+## Step 2. Android (3 edits)
 
 **2.1 `android/app/build.gradle`**: add inside `android { }`:
 
@@ -43,18 +43,7 @@ targetSdkVersion = 36
 **2.3 `android/gradle.properties`**: add the SDK version:
 
 ```properties
-ReveChat_sdkVersion=3.4.8_stc
-```
-
-**2.4 `android/app/src/main/AndroidManifest.xml`**: set `singleTop` on `MainActivity`, so the user returns to an open
-chat from the launcher icon. With `singleTask`, Android closes
-the chat screen when the app is reopened from the launcher icon, and the customer opens the chat again.
-
-```xml
-<activity
-    android:name=".MainActivity"
-    android:launchMode="singleTop"
-    ... >
+ReveChat_sdkVersion=3.4.9_stc
 ```
 
 The SDK's FileProviders use their own names (for example `${applicationId}.revechatsdk.provider`), so they do not clash
@@ -64,27 +53,33 @@ Run Gradle with JDK 17.0.14 or later (21 works too). Done with Android.
 
 ---
 
-## Step 3. iOS (1 edit)
+## Step 3. iOS (2 edits)
 
-**3.1 Install the pods.** Nothing to add to the Podfile: the wrapper brings in the ReveChat iOS SDK
-(`ReveChatSDK 3.1.0-stc-uat`, the STC build) and its only dependency, `WebRTC-lib`. Keep your existing
-`use_frameworks!` setting (static or dynamic); no hooks or `ENV` flags are needed.
+**3.1 `ios/Podfile`: add one line, then install the pods.** The wrapper uses the ReveChat iOS SDK
+`ReveChatSDK 3.1.1-stc` (the STC build). Add this line inside your
+app's `target '<YourApp>' do` block:
+
+```ruby
+pod 'ReveChatSDK', :podspec => 'https://static.revechat.com/sdk/ios/3.1.1-stc/ReveChatSDK.podspec.json'
+```
 
 ```sh
 cd ios && pod install
 ```
 
-**Installed `3.1.0-stc-uat` before 26 Nov 2026?** The SDK behind that version was updated on 26 Nov 2026 under the same
-version number, and CocoaPods keeps using its cached download. Clear it once, then install again:
+Its only dependency is `WebRTC-lib`. Keep your existing `use_frameworks!` setting (static or dynamic); no hooks or `ENV`
+flags are needed. `Podfile.lock` then shows `ReveChatSDK (3.1.1-stc)`. It connects to **STC production** unless you
+call `setEnvironment('uat')` before `startChat`.
+
+**Coming from `3.1.0-stc-uat`?** Update the wrapper, add the line above, run `pod install`, then clean the build in
+Xcode (*Product → Clean Build Folder*) and rebuild. If ReveChat tells you the SDK behind a version was replaced, clear
+CocoaPods' cached copy once and install again:
 
 ```sh
 pod cache clean ReveChatSDK --all
 rm -rf ios/Pods/ReveChatSDK
 cd ios && pod install
 ```
-
-Then clean the build in Xcode (*Product → Clean Build Folder*) and rebuild. The updated SDK has the production / UAT
-switch: it connects to **STC production** unless you call `setEnvironment('uat')` before `startChat`.
 
 **Xcode 27 only:** Xcode 27 rejects any pod target whose deployment target is below 15.0. `react_native_post_install`
 raises the pods' own targets but not their resource-bundle targets (for example `RNCAsyncStorage_resources`, 13.4). If
@@ -183,6 +178,46 @@ await setEnvironment(__DEV__ ? 'uat' : 'production'); // 'uat' for testing, 'pro
 
 The SDK saves the choice and keeps each environment's chat data apart. Switching while a chat is open closes that chat. Test builds should always set `'uat'`: on production your test chats
 reach real agents.
+
+---
+
+## Header menu and closing the chat
+
+Two options are **on by default**. You do not need to pass anything to get them; pass `false` to turn
+one off.
+
+| Option of `startChat` | Default (STC build) | When `true` | When `false` |
+|---|---|---|---|
+| `hideHeaderMenu` | `true` | The chat header has no menu button. A close (X) button takes its place. | The header shows the menu button (⋮). |
+| `closeWindowOnChatClose` | `true` | The chat screen closes after the user closes the chat. The next `startChat` starts a new chat. | The chat screen stays open and shows **Start Chat Again**. |
+
+```ts
+// STC defaults: no menu button, and the chat screen closes when the user closes the chat
+await startChat({ accountId });
+
+// Keep the menu button, and keep the chat screen open after the chat is closed
+await startChat({ accountId, hideHeaderMenu: false, closeWindowOnChatClose: false });
+```
+
+Pass the options on every `startChat` call where you want them off: a call without them uses the defaults again.
+
+**`hideHeaderMenu`**
+
+- The close (X) button asks for confirmation. It shows only while the user is allowed to close the chat (the "Close
+  Chat" setting of your ReveChat account) and not while waiting in a queue.
+- The other menu items are not available while the menu is hidden: Media & File, Clear Chat, Chat Sound and the email
+  transcript.
+- To show both the menu button and the X, pass `hideHeaderMenu: false, headerCloseButton: true`.
+
+**`closeWindowOnChatClose`**
+
+- It applies when the user closes the chat. When the bot or an agent ends the chat, the screen stays open so the last
+  messages can be read.
+- The screen stays open if your account has a post-chat form or the chat asks for a rating.
+- `botFinished` (for a bot chat) is sent, followed by `chatClosed` with `reason: 'dismissed'`. The reason is
+  `'background'` if the app went to the background just before the screen closed.
+
+Both options need an SDK build that includes them; older builds ignore them.
 
 ---
 
@@ -291,6 +326,14 @@ The `session_id` to send is the one in the `webHook` script.
 Pass `name`, `email` and `phone` from your login so the visitor does not fill the SDK's pre-chat form. Leave a field out to
 let the SDK ask for it.
 
+### Pass the subscriber number
+```ts
+await startChat({ accountId: ACCOUNT_ID, subscriberNumber: customer.subscriberNumber, name, email, phone });
+```
+The SDK sends it to the chat server with the login, as `subscriber_number`, and sends nothing when you leave it out.
+Pass it on every `startChat` call: a call without it sends none. `logout()` also clears it. It needs Android
+`3.4.9_stc` or later and iOS `3.1.1-stc` or later; older builds ignore it.
+
 ### Force a language
 ```ts
 await startChat({ accountId: ACCOUNT_ID, language: 'ar' });   // Arabic, right-to-left
@@ -341,7 +384,7 @@ system font, see *If something goes wrong* below.
 - Pass the same value on every `startChat` call. A call without `font` goes back to the system font for screens opened afterwards.
 - Text the font has no letters for (for example Arabic in a Latin-only font) is shown in the system font.
 - Check the font's licence allows embedding in an app.
-- Included in `3.4.8_stc` (Android) and `3.1.0-stc-uat` (iOS).
+- Included in `3.4.9_stc` (Android) and `3.1.1-stc` (iOS).
 
 ### Light / dark background
 Your app chooses the background of the chat screens. Only the neutral parts change (the screen background, white cards and
@@ -360,7 +403,7 @@ await startChat({ accountId: ACCOUNT_ID });                                     
 - The camera, photo, video and document viewers keep their own dark design.
 - If you call `startChat` again with another value while a chat is open, the open chat screens update at once.
 - Choose a widget theme colour that is readable on your background: the SDK does not change it.
-- Included in `3.4.8_stc` (Android) and `3.1.0-stc-uat` (iOS).
+- Included in `3.4.9_stc` (Android) and `3.1.1-stc` (iOS).
 
 **Native apps** (without React Native) call the SDK directly:
 
@@ -467,12 +510,23 @@ to remove an account's data (for example on logout). Nothing else is needed.
 | `setDeviceToken(token)` | Android, iOS | FCM token on Android, APNs token on iOS. |
 | `handlePushMessage(data)` | Android | Shows the ReveChat notification for an FCM message. |
 | `setLogEnabled(enabled)` | Android | SDK logging on or off. |
-| `clearAccountData(accountId)` | Android, iOS | Deletes the history and visitor identity stored for one account (for example on logout). Android `3.4.8_stc`, iOS `3.1.0-stc-uat`. |
+| `clearAccountData(accountId)` | Android, iOS | Deletes the history and visitor identity stored for one account (for example on logout). Android `3.4.9_stc`, iOS `3.1.1-stc`. |
 | `setEnvironment('production' \| 'uat')` | Android, iOS | Chooses the STC server. See *Production or UAT*. |
 | `logout()` | Android, iOS | Closes the chat and clears the visitor's local history and identity. Call it when your app's user logs out. |
 | `addChatListener(event, listener)` | Android, iOS | `'botStart'`, `'webHook'`, `'botFinished'` (bot login), `'chatOpened'`, `'chatClosed'`, `'unreadCount'` (chat screen and unread badge) and, on iOS, `'notificationTap'`. Returns a function that removes the listener. |
 | `setServiceNotification({ title, content })` | Android | Text of the chat service notification. |
 | `getUnreadCount()` | Android, iOS | Messages that arrived while the chat screen was closed, for a badge on your chat button. |
+
+Also available with these SDK versions:
+
+- `startChat({ ..., subscriberNumber })`: see [Pass the subscriber number](#pass-the-subscriber-number).
+- `startChat({ ..., headerCloseButton: true })`: a close (X) button in the chat header. It asks for confirmation and
+  does what "Close Chat" in the menu does, and shows only while "Close Chat" is available. Off by default.
+- `startChat({ ..., hideHeaderMenu, closeWindowOnChatClose })`: see
+  [STC: header menu and closing the chat](#stc-header-menu-and-closing-the-chat). Both are off by default in builds other
+  than STC.
+- `chatClosed` gives `{ reason }`: `'dismissed'` (the chat screen was closed) or `'background'` (the app went to the
+  background).
 
 Calls that do not apply to the platform resolve without error, so you need no `Platform.OS` checks.
 
@@ -497,16 +551,14 @@ Calls that do not apply to the platform resolve without error, so you need no `P
 | Android: crash when the chat opens, `DataBinderMapperImpl` | Step 2.1 (`dataBinding true`). |
 | Android: `PKIX path building failed` | Run Gradle on JDK 17.0.14+ or 21. |
 | Android: `Duplicate class android.support.v4...` | Add `android.enableJetifier=true` to `gradle.properties` (SDK 3.4.0 only). |
-| Android: tapping the launcher icon loses the open chat | Step 2.4 (`singleTop`). |
 | The chat still uses the system font | Android: the file must be in `android/app/src/main/assets/fonts/` and the app rebuilt. iOS: the file must be listed in the target's *Build Phases → Copy Bundle Resources*. On both: pass the **file name** (`Cairo-Regular.ttf`), not the font family name, and use an SDK version with font support (older SDKs ignore `font`). The Android log line `ReveChatFont: font file not found in assets` and the iOS log line `font file not found in the app bundle` name the file that was not found. |
 | iOS: crash at launch, `Symbol not found: ...hermes3cdp11CDPDebugAPI...` | A Release Hermes is left in `ios/Pods` from an earlier Release build. `rm -rf ios/Pods/hermes-engine && pod install`. Not ReveChat-specific. |
-| iOS `pod install`: `Unable to find a specification for ReveChatSDK` | `pod repo update`, then `pod install`. |
+| iOS `pod install`: `Unable to find a specification for ReveChatSDK (= 3.1.1-stc)` | The `pod 'ReveChatSDK', :podspec => ...` line is missing from your app target. Step 3.1. |
 | iOS: app closes when the chat uses the camera, microphone or photos | Step 3.2 (the four `Info.plist` keys). |
 | iOS build: `IPHONEOS_DEPLOYMENT_TARGET is set to 13.4, but the range of supported deployment target versions is 15.0 to ...` | Step 3.1, the Xcode 27 `post_install` addition. |
 | iOS device: the app does not start, `UIScene life cycle is required for apps built with this SDK` | Step 3.3 (scene delegate). |
 | iOS: no banner for agent messages after closing the chat | Step *iOS: notification banners* (the `AppDelegate` delegate). If the notification is not in Notification Center either, the cached SDK is older than the fix: clear it as in the next row. |
-| iOS: `setEnvironment`, `logout`, the bot events or notifications after closing the chat do nothing, or the chat still connects to UAT only | The `3.1.0-stc-uat` SDK downloaded before 26 Nov 2026 is cached on your Mac. Clear it as in Step 3.1 (`pod cache clean ReveChatSDK --all && rm -rf ios/Pods/ReveChatSDK && cd ios && pod install`), then *Clean Build Folder* and rebuild. |
-| iOS: `font`, `backgroundTheme` and `clearAccountData` have no effect | An older download of `ReveChatSDK 3.1.0-stc-uat` is cached on your Mac. `pod cache clean ReveChatSDK --all && rm -rf ios/Pods/ReveChatSDK && cd ios && pod install`, then rebuild. |
+| iOS: the new header, the header and chat close options or `subscriberNumber` have no effect | `Podfile.lock` still shows an older SDK. Add the `pod 'ReveChatSDK', :podspec => ...` line of Step 3.1, run `pod install`, then *Clean Build Folder* and rebuild. |
 | iOS: `unrecognized selector` after rebuilding a local SDK | Delete `<DerivedData>/Build/Products/<config>-iphonesimulator/XCFrameworkIntermediates/ReveChatSDK` and the app's `Frameworks/ReveChatSDK.framework`, rebuild. |
 | iOS `pod install`: "React Native requires Xcode >= 16.1" | React Native 0.86 needs Xcode 16.1 or later. |
 | The chat stays English on an Arabic device | Pass `language: 'ar'`. |
@@ -520,7 +572,7 @@ Calls that do not apply to the platform resolve without error, so you need no `P
 |---|---|---|
 | React Native | 0.86.2 (New Architecture, Hermes) | 0.86.2 (New Architecture, Hermes, static frameworks, prebuilt RN dependencies) |
 | Minimum OS | Android 7.0 (`minSdkVersion` 24) | iOS 15.0 |
-| SDK version | `3.4.8_stc` | `3.1.0-stc-uat` |
+| SDK version | `3.4.9_stc` | `3.1.1-stc` |
 
 **Not supported:** runtime theming of the widget colours from the app (only the background can be chosen), Huawei HMS push.
 

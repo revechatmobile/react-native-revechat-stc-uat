@@ -56,7 +56,16 @@ class ReveChatModule(context: ReactApplicationContext) : ReactContextBaseJavaMod
       )
       // Empty puts the account's default widget back. Needs an SDK with setWidgetId (an older one ignores it).
       callSdk("setWidgetId", arrayOf(String::class.java), options.optString("widgetId").trim().ifEmpty { null })
+      // Empty sends none. Needs an SDK with setSubscriberNumber (an older one ignores it).
+      callSdk("setSubscriberNumber", arrayOf(String::class.java), options.optString("subscriberNumber"))
       applyBackground(options)
+      // The header close (X) button. Needs an SDK with setHeaderCloseButtonEnabled (an older one ignores it).
+      callSdk(
+        "setHeaderCloseButtonEnabled",
+        arrayOf(Boolean::class.javaPrimitiveType!!),
+        options.hasKey("headerCloseButton") && !options.isNull("headerCloseButton") && options.getBoolean("headerCloseButton"),
+      )
+      applyChatWindowOptions(options)
       registerEvents()
       ReveChat.setVisitorInfo(
         VisitorInfo.Builder()
@@ -242,7 +251,7 @@ class ReveChatModule(context: ReactApplicationContext) : ReactContextBaseJavaMod
       val listener = java.lang.reflect.Proxy.newProxyInstance(listenerClass.classLoader, arrayOf(listenerClass)) { _, method, args ->
         when (method.name) {
           "onChatOpened" -> emit("ReveChatOpened", Arguments.createMap())
-          "onChatClosed" -> emit("ReveChatClosed", Arguments.createMap())
+          "onChatClosed" -> emit("ReveChatClosed", Arguments.createMap().apply { chatCloseReason()?.let { putString("reason", it) } })
           "onUnreadCountChanged" ->
             emit("ReveChatUnreadCount", Arguments.createMap().apply { putInt("count", (args?.getOrNull(0) as? Int) ?: 0) })
         }
@@ -253,6 +262,13 @@ class ReveChatModule(context: ReactApplicationContext) : ReactContextBaseJavaMod
     } catch (e: Throwable) {
       // older SDK without the window events: they simply never fire
     }
+  }
+
+  /** Why the chat screen closed; null on an SDK that does not say. */
+  private fun chatCloseReason(): String? = try {
+    ReveChat::class.java.getMethod("getChatCloseReason").invoke(null) as? String
+  } catch (e: NoSuchMethodException) {
+    null
   }
 
   private fun emit(name: String, payload: com.facebook.react.bridge.WritableMap) {
@@ -299,6 +315,19 @@ class ReveChatModule(context: ReactApplicationContext) : ReactContextBaseJavaMod
   }
 
   /** Calls an SDK method that only newer SDK versions have; an older SDK just ignores the option. */
+  /** Left out, each stays at the SDK build's default. Needs an SDK with these setters (an older one ignores them). */
+  private fun applyChatWindowOptions(options: ReadableMap) {
+    callSdk("resetChatWindowOptions", arrayOf())
+    for ((key, setter) in listOf(
+      "hideHeaderMenu" to "setHeaderMenuHidden",
+      "closeWindowOnChatClose" to "setCloseWindowOnChatCloseEnabled",
+    )) {
+      if (options.hasKey(key) && !options.isNull(key)) {
+        callSdk(setter, arrayOf(Boolean::class.javaPrimitiveType!!), options.getBoolean(key))
+      }
+    }
+  }
+
   private fun callSdk(name: String, parameterTypes: Array<Class<*>>, vararg args: Any?) {
     try {
       ReveChat::class.java.getMethod(name, *parameterTypes).invoke(null, *args)

@@ -75,10 +75,14 @@ function Home() {
     const stopStart = addChatListener('botStart', e => add(`botStart  bot=${e.botId}  session=${e.sessionId}`));
     const stopHook = addChatListener('webHook', e => add(`webHook  ${e.script}`));
     const stopEnd = addChatListener('botFinished', () => add('botFinished'));
+    const stopOpen = addChatListener('chatOpened', () => add('chatOpened'));
+    const stopClose = addChatListener('chatClosed', e => add(`chatClosed  reason=${e.reason}`));
     return () => {
       stopStart();
       stopHook();
       stopEnd();
+      stopOpen();
+      stopClose();
     };
   }, []);
 
@@ -137,6 +141,7 @@ function Home() {
       }
       // The four values are passed straight to the native Android / iOS SDK.
       await startChat({
+        headerCloseButton: true,
         accountId: accountId.trim(),
         name: name.trim(),
         email: email.trim(),

@@ -2,12 +2,11 @@ require "json"
 
 package = JSON.parse(File.read(File.join(__dir__, "package.json")))
 
-# 3.1.0-stc-uat is the STC build of ReveChatSDK 3.1.0 (production by default, UAT via setEnvironment; the zip behind it
-# was replaced on 26 Nov 2026, so older installs need `pod cache clean ReveChatSDK --all`): an XCFramework (device + simulator) whose only
-# dependency is WebRTC-lib, so the host Podfile needs no ReveChat hooks. It is a CocoaPods pre-release, which
-# only resolves when named exactly ("~> 3.1" will not pick it). Move to "~> 3.1" once 3.1.0 is published.
+# 3.1.1-stc is the STC build of ReveChatSDK 3.1.1 (production by default, UAT via setEnvironment): an XCFramework
+# (device + simulator) whose only dependency is WebRTC-lib. The host Podfile adds
+#   pod 'ReveChatSDK', :podspec => 'https://static.revechat.com/sdk/ios/3.1.1-stc/ReveChatSDK.podspec.json'
 # Override per app with REVECHAT_IOS_SDK_VERSION.
-sdk_version = ENV["REVECHAT_IOS_SDK_VERSION"] || "3.1.0-stc-uat"
+sdk_version = ENV["REVECHAT_IOS_SDK_VERSION"] || "3.1.1-stc"
 
 Pod::Spec.new do |s|
   s.name         = "react-native-revechat"

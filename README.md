@@ -11,7 +11,7 @@ or add any native files.
 ## Install
 
 ```sh
-npm install git+ssh://git@github.com/revechatmobile/react-native-revechat-stc-uat.git#v0.1.1
+npm install git+ssh://git@github.com/revechatmobile/react-native-revechat-stc-uat.git#v0.1.2
 ```
 
 Rebuild the app afterwards. A JavaScript reload is not enough, because native code was added.
@@ -101,7 +101,7 @@ system font, see *If something goes wrong* in `docs/INTEGRATION.md`.
 - Pass the same value on every `startChat` call. A call without `font` goes back to the system font for screens opened afterwards.
 - Text the font has no letters for (for example Arabic in a Latin-only font) is shown in the system font.
 - Check the font's licence allows embedding in an app.
-- Needs the Android SDK 3.4.6 or later; on iOS, `3.1.0-stc-uat` has it. Older SDKs ignore the option.
+- Needs the Android SDK 3.4.6 or later; on iOS, `3.1.1-stc` has it. Older SDKs ignore the option.
 
 ### Log out
 
@@ -164,6 +164,56 @@ stopStart(); stopHook(); stopEnd();
 - The customer's login token never goes through the SDK: your app calls your own login webhook with the IDs from the
   `webHook` script. The full flow is in [docs/logout-and-bot-callbacks.md](docs/logout-and-bot-callbacks.md).
 
+### Subscriber number
+
+Pass the customer's subscriber number with `startChat`; the SDK sends it to the chat server with the login, as
+`subscriber_number`. Nothing is sent when you leave it out.
+
+```ts
+await startChat({ accountId, subscriberNumber: customer.subscriberNumber });
+```
+
+Pass it on every `startChat` call: a call without it sends none. Call `logout()` when your app's user logs out, which
+also clears it. It needs Android `3.4.9_stc` or later and iOS `3.1.1-stc` or later; older builds ignore it.
+
+### STC: header menu and closing the chat
+
+In the STC build, two options are **on by default**. You do not need to pass anything to get them; pass `false` to turn
+one off.
+
+| Option of `startChat` | Default (STC build) | When `true` | When `false` |
+|---|---|---|---|
+| `hideHeaderMenu` | `true` | The chat header has no menu button. A close (X) button takes its place. | The header shows the menu button (⋮). |
+| `closeWindowOnChatClose` | `true` | The chat screen closes after the user closes the chat. The next `startChat` starts a new chat. | The chat screen stays open and shows **Start Chat Again**. |
+
+```ts
+// STC defaults: no menu button, and the chat screen closes when the user closes the chat
+await startChat({ accountId });
+
+// Keep the menu button, and keep the chat screen open after the chat is closed
+await startChat({ accountId, hideHeaderMenu: false, closeWindowOnChatClose: false });
+```
+
+Pass the options on every `startChat` call where you want them off: a call without them uses the defaults again.
+
+**`hideHeaderMenu`**
+
+- The close (X) button asks for confirmation. It shows only while the user is allowed to close the chat (the "Close
+  Chat" setting of your ReveChat account) and not while waiting in a queue.
+- The other menu items are not available while the menu is hidden: Media & File, Clear Chat, Chat Sound and the email
+  transcript.
+- To show both the menu button and the X, pass `hideHeaderMenu: false, headerCloseButton: true`.
+
+**`closeWindowOnChatClose`**
+
+- It applies when the user closes the chat. When the bot or an agent ends the chat, the screen stays open so the last
+  messages can be read.
+- The screen stays open if your account has a post-chat form or the chat asks for a rating.
+- `botFinished` (for a bot chat) is sent, followed by `chatClosed` with `reason: 'dismissed'`. The reason is
+  `'background'` if the app went to the background just before the screen closed.
+
+Both options need an SDK build that includes them; older builds ignore them.
+
 ### API
 
 | Function | Platform | Description |
@@ -176,8 +226,18 @@ stopStart(); stopHook(); stopEnd();
 | `addChatListener(event, listener)` | Android, iOS | Listens to `'botStart'`, `'webHook'`, `'botFinished'`, `'chatOpened'`, `'chatClosed'` or `'unreadCount'`, and on iOS `'notificationTap'` (see [Opening the chat from a tap](#opening-the-chat-from-a-tap)). Returns a function that removes the listener. |
 | `getUnreadCount()` | Android, iOS | Messages that arrived while the chat screen was closed (for a badge). Details in [docs/logout-and-bot-callbacks.md](docs/logout-and-bot-callbacks.md). |
 | `logout()` | Android, iOS | Closes the chat and clears the local chat history, visitor id and saved visitor details, so the next `startChat` creates a new visitor. Call it when your app's user logs out. |
-| `clearAccountData(accountId)` | Android, iOS | Deletes the chat history and visitor identity stored for one account. `startChat` with another `accountId` switches to that account's own data automatically. Android SDK 3.4.6 or later, iOS `3.1.0-stc-uat`. |
+| `clearAccountData(accountId)` | Android, iOS | Deletes the chat history and visitor identity stored for one account. `startChat` with another `accountId` switches to that account's own data automatically. Android SDK 3.4.6 or later, iOS `3.1.1-stc`. |
 | `setServiceNotification({ title, content })` | Android | Text of the notification shown while the chat service runs. No-op on iOS. |
+
+Also available with these SDK versions:
+
+- `startChat({ ..., headerCloseButton: true })`: a close (X) button in the chat header. It asks for confirmation and
+  does what "Close Chat" in the menu does, and shows only while "Close Chat" is available. Off by default.
+- `startChat({ ..., hideHeaderMenu, closeWindowOnChatClose })`: see
+  [STC: header menu and closing the chat](#stc-header-menu-and-closing-the-chat). Both are off by default in builds other
+  than STC.
+- `chatClosed` gives `{ reason }`: `'dismissed'` (the chat screen was closed) or `'background'` (the app went to the
+  background).
 
 Calls that do not apply to the current platform resolve without error, so no `Platform.OS` checks are needed.
 See [Push notifications](#push-notifications) for how to wire the last two.
@@ -272,27 +332,31 @@ find `revechatsdk`.
 To use another SDK version, set it in `android/gradle.properties`:
 
 ```properties
-ReveChat_sdkVersion=3.4.8_stc
+ReveChat_sdkVersion=3.4.9_stc
 ```
 
 ## iOS setup
 
-The wrapper's podspec depends on the `ReveChatSDK` pod, so `pod install` brings in the SDK. Do not add a
-`pod 'ReveChatSDK'` line yourself.
+The wrapper's podspec depends on the `ReveChatSDK` pod. The default is **`3.1.1-stc`**, the STC build of
+ReveChatSDK 3.1.1. Add **one line** to your app target in
+`ios/Podfile`, inside `target '<YourApp>' do`:
 
-The default is **`3.1.0-stc-uat`**, the STC build of ReveChatSDK 3.1.0. It connects to STC production
-(`chatbot.stc.com.kw`) by default and to UAT (`chatbot-uat.stc.com.kw`) after `setEnvironment('uat')`. It is an
-XCFramework with device and simulator (arm64, x86_64) slices whose only dependency is `WebRTC-lib`, so **the Podfile
-needs no edits for ReveChat**: no hooks, no `ENV` flags. It works with `use_frameworks! :linkage => :static` or
+```ruby
+pod 'ReveChatSDK', :podspec => 'https://static.revechat.com/sdk/ios/3.1.1-stc/ReveChatSDK.podspec.json'
+```
+
+It connects to STC production (`chatbot.stc.com.kw`) by default and to UAT (`chatbot-uat.stc.com.kw`) after
+`setEnvironment('uat')`. It is an XCFramework with device and simulator (arm64, x86_64) slices whose only dependency is
+`WebRTC-lib`, so that line is the only ReveChat edit in the Podfile: no hooks, no `ENV` flags. It works with `use_frameworks! :linkage => :static` or
 `:dynamic` and with React Native's prebuilt dependencies. Minimum iOS 15.0.
 
 ```sh
 cd ios && pod install
 ```
 
-**Installed `3.1.0-stc-uat` before 26 Nov 2026?** The SDK behind that version was updated on 26 Nov 2026 under the same
-version number (production / UAT switch, logout, bot events, notification fixes), and CocoaPods keeps using its cached
-download. Clear it once, install again, then *Clean Build Folder* in Xcode and rebuild:
+**Coming from `3.1.0-stc-uat`?** Update the wrapper, add the `pod 'ReveChatSDK', :podspec => ...` line above, run
+`pod install`, then *Clean Build Folder* in Xcode and rebuild. `Podfile.lock` then shows `ReveChatSDK (3.1.1-stc)`. If
+ReveChat tells you the SDK behind a version was replaced, clear CocoaPods' cached copy and install again:
 
 ```sh
 pod cache clean ReveChatSDK --all
@@ -300,8 +364,8 @@ rm -rf ios/Pods/ReveChatSDK
 cd ios && pod install
 ```
 
-To use another SDK version, set it before `pod install`: `REVECHAT_IOS_SDK_VERSION='3.1.0' pod install`. A pre-release
-such as `3.1.0-stc-uat` must be named exactly; `~> 3.1` will not resolve it.
+To use another SDK version, set it before `pod install` and change the `pod 'ReveChatSDK'` line to match:
+`REVECHAT_IOS_SDK_VERSION='3.1.0' pod install`.
 
 Add these usage descriptions to `Info.plist` (the SDK uses the camera, microphone and photo library; wording is yours):
 
@@ -453,11 +517,10 @@ useEffect(
 | `Manifest merger failed ... usesCleartextTraffic` | Add `tools:replace="android:usesCleartextTraffic"` to `<application>` (see above). |
 | `react-native-revechat: the native module 'ReveChat' was not found` | Rebuild the app (and run `pod install` on iOS). Expo Go is not supported; use a development build. |
 | iOS: crash at launch, `Symbol not found: __ZN8facebook6hermes3cdp11CDPDebugAPI...` (in `React.framework`, expected in `hermesvm.framework`) | A Release Hermes is left in `ios/Pods/hermes-engine` from an earlier Release build while you build Debug. Not ReveChat-specific. `rm -rf ios/Pods/hermes-engine && pod install`. |
-| iOS `pod install`: `Unable to find a specification for ReveChatSDK (= 3.1.0-stc-uat)` | Run `pod repo update` (the CocoaPods CDN index was older than the release). |
+| iOS `pod install`: `Unable to find a specification for ReveChatSDK (= 3.1.1-stc)` | Add the `pod 'ReveChatSDK', :podspec => 'https://static.revechat.com/sdk/ios/3.1.1-stc/ReveChatSDK.podspec.json'` line to your app target (see [iOS setup](#ios-setup)). |
 | iOS: the app is aborted at launch or when the SDK touches the microphone | Add the `Info.plist` usage descriptions above. |
 | iOS build: `IPHONEOS_DEPLOYMENT_TARGET is set to 13.4, but the range of supported deployment target versions is 15.0 to ...` | Xcode 27. Add the `post_install` loop (see iOS setup). |
 | iOS device: the app does not start, `UIScene life cycle is required for apps built with this SDK` | Xcode 27. Adopt the scene life cycle (see iOS setup). |
-| iOS: `setEnvironment`, `logout`, the bot events or notifications after closing the chat do nothing, or the chat still connects to UAT only | The `3.1.0-stc-uat` SDK downloaded before 26 Nov 2026 is cached. Clear it as in [iOS setup](#ios-setup), then *Clean Build Folder* and rebuild. |
-| iOS: `font`, `backgroundTheme` and `clearAccountData` have no effect | An older download of `ReveChatSDK 3.1.0-stc-uat` is cached. `pod cache clean ReveChatSDK --all && rm -rf ios/Pods/ReveChatSDK && cd ios && pod install`. |
+| iOS: the header and chat close options or `subscriberNumber` have no effect | `Podfile.lock` still shows an older SDK. Add the `pod 'ReveChatSDK', :podspec => ...` line (see [iOS setup](#ios-setup)), run `pod install`, then *Clean Build Folder* and rebuild. |
 | iOS, local SDK pod (`:path`): `unrecognized selector` for a new SDK method such as `setLanguage:` | Xcode embeds a stale copy. Delete `<DerivedData>/Build/Products/<config>-iphonesimulator/XCFrameworkIntermediates/ReveChatSDK` and the app's `Frameworks/ReveChatSDK.framework`, then rebuild. SDK developers only. |
 | `pod install`: "React Native requires Xcode >= 16.1" | React Native 0.86 needs Xcode 16.1 or later (macOS 14.5 or later). |

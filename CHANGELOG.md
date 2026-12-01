@@ -1,3 +1,19 @@
+## 0.1.2
+
+* Android SDK `3.4.9_stc` and iOS SDK `3.1.1-stc`.
+* iOS: add one line to your app target in `ios/Podfile`:
+  `pod 'ReveChatSDK', :podspec => 'https://static.revechat.com/sdk/ios/3.1.1-stc/ReveChatSDK.podspec.json'`
+* New chat header design.
+* `subscriberNumber` option for `startChat`: the customer's subscriber number, sent with the chat login as
+  `subscriber_number` only when given.
+* `hideHeaderMenu` and `closeWindowOnChatClose` options for `startChat`, both on by default: the header has a close (X)
+  button instead of the menu button, and the chat screen closes when the user closes the chat (unless there is a
+  post-chat form or rating).
+* `headerCloseButton` option for `startChat`: a close (X) button next to the menu button.
+* `chatClosed` now has a `reason`: `'dismissed'` or `'background'`.
+* Android: an open chat is no longer lost when an app with a `singleTask` main screen is reopened from its icon, and a
+  language or background change applies to the chat.
+
 ## 0.1.1
 
 * Example app and docs use Android SDK `3.4.8_stc` (STC build with the UAT / production switch, from the ReveChat Maven repository). Android SDK 3.4.8 adds several event listeners, main-thread events, file cleanup on logout, no storage permissions, and a clean connection when the server is switched.

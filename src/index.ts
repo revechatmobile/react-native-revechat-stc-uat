@@ -19,6 +19,26 @@ export type StartChatOptions = {
    * Android SDK 3.4.6 or later (the same option on iOS needs an SDK with widget ID support).
    */
   widgetId?: string;
+  /**
+   * The customer's subscriber number, sent to the chat server with the login as `subscriber_number`. Nothing is sent
+   * when it is left out. It needs Android `3.4.9_stc` or later and iOS `3.1.1-stc` or later.
+   */
+  subscriberNumber?: string;
+  /**
+   * Shows a close (X) button in the chat header that does what "Close Chat" in the menu does. It appears only while
+   * "Close Chat" is available. Off by default.
+   */
+  headerCloseButton?: boolean;
+  /**
+   * Hides the menu button in the chat header; the close (X) button takes its place. Leave it out for the SDK build's
+   * default: on in the STC build, off elsewhere.
+   */
+  hideHeaderMenu?: boolean;
+  /**
+   * Closes the chat screen after the user closes the chat, unless there is a post-chat form or rating; the next chat
+   * screen starts a new chat. Leave it out for the SDK build's default: on in the STC build, off elsewhere.
+   */
+  closeWindowOnChatClose?: boolean;
   name?: string;
   email?: string;
   phone?: string;
@@ -47,7 +67,11 @@ export type ServiceNotificationOptions = {
 export type ReveChatEnvironment = 'production' | 'uat';
 
 type ReveChatNative = {
-  startChat(options: Required<Omit<StartChatOptions, 'font'>> & { font: Required<FontOptions> }): Promise<void>;
+  // The two chat window options stay optional: left out, the SDK build's default applies.
+  startChat(
+    options: Required<Omit<StartChatOptions, 'font' | 'hideHeaderMenu' | 'closeWindowOnChatClose'>> &
+      Pick<StartChatOptions, 'hideHeaderMenu' | 'closeWindowOnChatClose'> & { font: Required<FontOptions> },
+  ): Promise<void>;
   setDeviceToken(token: string): Promise<void>;
   clearAccountData(accountId: string): Promise<void>;
   logout(): Promise<void>;
@@ -91,6 +115,11 @@ export async function startChat(options: StartChatOptions): Promise<void> {
     email: options.email ?? '',
     phone: options.phone ?? '',
     widgetId: options.widgetId ?? '',
+    subscriberNumber: options.subscriberNumber?.trim() ?? '',
+    headerCloseButton: options.headerCloseButton ?? false,
+    // Sent only when given, so the SDK build keeps its own default.
+    ...(options.hideHeaderMenu === undefined ? {} : { hideHeaderMenu: options.hideHeaderMenu }),
+    ...(options.closeWindowOnChatClose === undefined ? {} : { closeWindowOnChatClose: options.closeWindowOnChatClose }),
     language: options.language ?? '',
     font: {
       regular: options.font?.regular ?? '',
@@ -235,7 +264,8 @@ type ReveChatEventMap = {
   /** The chat screen came to the front. The unread count is already 0. */
   chatOpened: Record<string, never>;
   /** The chat screen left the front: closed, or the app went to the background. */
-  chatClosed: Record<string, never>;
+  /** `reason`: the screen was closed, or the app went to the background. Missing on older SDKs. */
+  chatClosed: { reason?: 'dismissed' | 'background' };
   /** The number of messages that arrived while the chat screen was not open changed. */
   unreadCount: UnreadCountEvent;
   /** iOS only: the user tapped a notification. Call `startChat` to open the chat. */

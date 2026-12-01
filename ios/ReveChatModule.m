@@ -145,7 +145,8 @@ RCT_EXPORT_METHOD(getPendingNotificationTap:(RCTPromiseResolveBlock)resolve
 
 - (void)onChatClosed:(NSNotification *)note
 {
-  [self sendEventWithName:@"ReveChatClosed" body:@{}];
+  NSString *reason = note.userInfo[@"reason"];
+  [self sendEventWithName:@"ReveChatClosed" body:reason ? @{ @"reason" : reason } : @{}];
 }
 
 - (void)onUnreadCount:(NSNotification *)note
@@ -335,8 +336,33 @@ RCT_EXPORT_METHOD(startChat:(NSDictionary *)options
     NSString *widgetId = [ReveChatString(options, @"widgetId") stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
     [manager setValue:(widgetId.length > 0 ? widgetId : nil) forKey:@"widgetId"];
   }
+  // Optional subscriber number, sent with the login; empty sends none. An older SDK ignores it.
+  if ([manager respondsToSelector:NSSelectorFromString(@"setSubscriberNumber:")]) {
+    NSString *subscriberNumber = ReveChatString(options, @"subscriberNumber");
+    [manager setValue:(subscriberNumber.length > 0 ? subscriberNumber : nil) forKey:@"subscriberNumber"];
+  }
   // Optional language override ("ar", "en", ...); empty follows the device language. Older SDK versions without
   // the `language` property ignore it.
+  // Header close (X) button; older SDK versions do not have it. Class method, so no direct link.
+  SEL headerClose = NSSelectorFromString(@"setHeaderCloseButtonEnabled:");
+  if ([ReveChatManager respondsToSelector:headerClose]) {
+    ((void (*)(Class, SEL, BOOL))objc_msgSend)([ReveChatManager class], headerClose, [options[@"headerCloseButton"] boolValue]);
+  }
+  // Left out, each stays at the SDK build's default; older SDK versions do not have these.
+  SEL resetWindowOptions = NSSelectorFromString(@"resetChatWindowOptions");
+  if ([ReveChatManager respondsToSelector:resetWindowOptions]) {
+    ((void (*)(Class, SEL))objc_msgSend)([ReveChatManager class], resetWindowOptions);
+  }
+  NSDictionary<NSString *, NSString *> *windowSetters = @{
+    @"hideHeaderMenu": @"setHeaderMenuHidden:",
+    @"closeWindowOnChatClose": @"setCloseWindowOnChatCloseEnabled:",
+  };
+  for (NSString *key in windowSetters) {
+    SEL setter = NSSelectorFromString(windowSetters[key]);
+    if ([options[key] isKindOfClass:NSNumber.class] && [ReveChatManager respondsToSelector:setter]) {
+      ((void (*)(Class, SEL, BOOL))objc_msgSend)([ReveChatManager class], setter, [options[key] boolValue]);
+    }
+  }
   if ([manager respondsToSelector:@selector(setLanguage:)]) {
     NSString *language = ReveChatString(options, @"language");
     [manager setValue:(language.length > 0 ? language : nil) forKey:@"language"];
