@@ -19,6 +19,18 @@ static NSString *const ReveChatBotFinishedNotification = @"ReveChatBotFinishedNo
 static NSString *const ReveChatOpenedNotification = @"ReveChatOpenedNotification";
 static NSString *const ReveChatClosedNotification = @"ReveChatClosedNotification";
 static NSString *const ReveChatUnreadCountNotification = @"ReveChatUnreadCountNotification";
+static NSString *const ReveChatStateNotification = @"ReveChatStateNotification";
+
+// Whether a chat is running, or nil on an SDK without the chat state.
+static NSNumber *ReveChatActiveValue(void)
+{
+  Class managerClass = NSClassFromString(@"ReveChatManager");
+  SEL selector = NSSelectorFromString(@"isChatActive");
+  if (managerClass != nil && [managerClass respondsToSelector:selector]) {
+    return @(((BOOL (*)(Class, SEL))objc_msgSend)(managerClass, selector));
+  }
+  return nil;
+}
 
 // Posted by the host app from userNotificationCenter(_:didReceive:withCompletionHandler:), with the
 // UNNotificationResponse as the object. The app owns the notification delegate (an app has only one), so the wrapper
@@ -90,7 +102,7 @@ __attribute__((constructor)) static void ReveChatObserveNotificationTaps(void)
 - (NSArray<NSString *> *)supportedEvents
 {
   return @[ @"ReveChatBotStart", @"ReveChatWebHook", @"ReveChatBotFinished", @"ReveChatOpened", @"ReveChatClosed",
-            @"ReveChatUnreadCount", @"ReveChatNotificationTap" ];
+            @"ReveChatUnreadCount", @"ReveChatNotificationTap", @"ReveChatState" ];
 }
 
 - (void)startObserving
@@ -103,6 +115,7 @@ __attribute__((constructor)) static void ReveChatObserveNotificationTaps(void)
   [center addObserver:self selector:@selector(onChatOpened:) name:ReveChatOpenedNotification object:nil];
   [center addObserver:self selector:@selector(onChatClosed:) name:ReveChatClosedNotification object:nil];
   [center addObserver:self selector:@selector(onUnreadCount:) name:ReveChatUnreadCountNotification object:nil];
+  [center addObserver:self selector:@selector(onChatState:) name:ReveChatStateNotification object:nil];
 }
 
 - (void)stopObserving
@@ -145,8 +158,22 @@ RCT_EXPORT_METHOD(getPendingNotificationTap:(RCTPromiseResolveBlock)resolve
 
 - (void)onChatClosed:(NSNotification *)note
 {
+  NSMutableDictionary *body = [NSMutableDictionary dictionary];
   NSString *reason = note.userInfo[@"reason"];
-  [self sendEventWithName:@"ReveChatClosed" body:reason ? @{ @"reason" : reason } : @{}];
+  if (reason != nil) {
+    body[@"reason"] = reason;
+  }
+  // Whether a chat is still running, to decide about the app's own chat button. Left out on an older SDK.
+  NSNumber *active = ReveChatActiveValue();
+  if (active != nil) {
+    body[@"state"] = active.boolValue ? @"active" : @"inactive";
+  }
+  [self sendEventWithName:@"ReveChatClosed" body:body];
+}
+
+- (void)onChatState:(NSNotification *)note
+{
+  [self sendEventWithName:@"ReveChatState" body:@{ @"state" : [note.userInfo[@"active"] boolValue] ? @"active" : @"inactive" }];
 }
 
 - (void)onUnreadCount:(NSNotification *)note
@@ -163,6 +190,15 @@ RCT_EXPORT_METHOD(getPendingNotificationTap:(RCTPromiseResolveBlock)resolve
 - (dispatch_queue_t)methodQueue
 {
   return dispatch_get_main_queue();
+}
+
+// React Native reloads JavaScript (for example when the app switches language): the chat screen is presented over the
+// app's root controller, which survives the reload, so close it with whatever is open over it.
+- (void)invalidate
+{
+  [super invalidate];
+  UIViewController *chat = [ReveChatManager sharedManager].myRootController;
+  [chat.presentingViewController dismissViewControllerAnimated:NO completion:nil];
 }
 
 static NSString *ReveChatString(NSDictionary *options, NSString *key)
@@ -336,10 +372,27 @@ RCT_EXPORT_METHOD(startChat:(NSDictionary *)options
     NSString *widgetId = [ReveChatString(options, @"widgetId") stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
     [manager setValue:(widgetId.length > 0 ? widgetId : nil) forKey:@"widgetId"];
   }
-  // Optional subscriber number, sent with the login; empty sends none. An older SDK ignores it.
-  if ([manager respondsToSelector:NSSelectorFromString(@"setSubscriberNumber:")]) {
+  // Optional subscriber number, sent with the login. Left out, the current one stays (for example one set with
+  // setLoggedIn); '' clears it. An older SDK ignores it.
+  if (options[@"subscriberNumber"] != nil && [manager respondsToSelector:NSSelectorFromString(@"setSubscriberNumber:")]) {
     NSString *subscriberNumber = ReveChatString(options, @"subscriberNumber");
     [manager setValue:(subscriberNumber.length > 0 ? subscriberNumber : nil) forKey:@"subscriberNumber"];
+  }
+  // The bot login webhook: its token and whether the customer is logged in. An older SDK ignores them. The token and
+  // the app id are kept when the option is left out (also across logout); an empty string clears them.
+  if (options[@"botWebhookToken"] != nil && [manager respondsToSelector:NSSelectorFromString(@"setBotWebhookToken:")]) {
+    NSString *token = [ReveChatString(options, @"botWebhookToken") stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    [manager setValue:(token.length > 0 ? token : nil) forKey:@"botWebhookToken"];
+  }
+  // isLoggedIn only when passed: an app that reports login with setLoggedIn() keeps that state.
+  if (options[@"isLoggedIn"] != nil && options[@"isLoggedIn"] != [NSNull null]
+      && [manager respondsToSelector:NSSelectorFromString(@"setVisitorLoggedIn:")]) {
+    [manager setValue:@([options[@"isLoggedIn"] boolValue]) forKey:@"visitorLoggedIn"];
+  }
+  // The app id sent as app_bundle_name; empty uses the app's bundle identifier. An older SDK ignores it.
+  if (options[@"appBundleId"] != nil && [manager respondsToSelector:NSSelectorFromString(@"setAppBundleId:")]) {
+    NSString *appBundleId = [ReveChatString(options, @"appBundleId") stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    [manager setValue:(appBundleId.length > 0 ? appBundleId : nil) forKey:@"appBundleId"];
   }
   // Optional language override ("ar", "en", ...); empty follows the device language. Older SDK versions without
   // the `language` property ignore it.
@@ -441,6 +494,41 @@ RCT_EXPORT_METHOD(logout:(RCTPromiseResolveBlock)resolve
   }
   ((void (*)(Class, SEL, NSString *))objc_msgSend)(managerClass, selector, accountId);
   resolve(nil);
+}
+
+// The customer logged in to or out of the app: onAppLoginWithName:phone:subscriberNumber: / onAppLogout, which tell the
+// chatbot through its login webhook. An SDK without them gets visitorLoggedIn; an older one ignores it.
+RCT_EXPORT_METHOD(setLoggedIn:(BOOL)loggedIn
+                  details:(NSDictionary *)details
+                  resolver:(RCTPromiseResolveBlock)resolve
+                  rejecter:(RCTPromiseRejectBlock)reject)
+{
+  dispatch_async(dispatch_get_main_queue(), ^{
+    ReveChatManager *manager = [ReveChatManager sharedManager];
+    NSDictionary *values = [details isKindOfClass:NSDictionary.class] ? details : @{};
+    NSString *(^detail)(NSString *) = ^NSString *(NSString *key) {
+      NSString *value = [ReveChatString(values, key) stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+      return value.length > 0 ? value : nil;
+    };
+    SEL loginSelector = NSSelectorFromString(@"onAppLoginWithName:phone:subscriberNumber:");
+    SEL logoutSelector = NSSelectorFromString(@"onAppLogout");
+    if (loggedIn && [manager respondsToSelector:loginSelector]) {
+      ((void (*)(id, SEL, NSString *, NSString *, NSString *))objc_msgSend)(
+          manager, loginSelector, detail(@"name"), detail(@"phone"), detail(@"subscriberNumber"));
+    } else if (!loggedIn && [manager respondsToSelector:logoutSelector]) {
+      ((void (*)(id, SEL))objc_msgSend)(manager, logoutSelector);
+    } else if ([manager respondsToSelector:NSSelectorFromString(@"setVisitorLoggedIn:")]) {
+      [manager setValue:@(loggedIn) forKey:@"visitorLoggedIn"];
+    }
+    resolve(nil);
+  });
+}
+
+// 'active' while a chat runs, otherwise 'inactive' (also on an SDK without the chat state).
+RCT_EXPORT_METHOD(getChatState:(RCTPromiseResolveBlock)resolve
+                  rejecter:(RCTPromiseRejectBlock)reject)
+{
+  resolve(ReveChatActiveValue().boolValue ? @"active" : @"inactive");
 }
 
 // Messages that arrived while the chat screen was not open (0 on an SDK without the counter).

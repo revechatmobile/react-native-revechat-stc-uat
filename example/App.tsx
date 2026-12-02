@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   Alert,
+  AppState,
   I18nManager,
   ScrollView,
   StatusBar,
@@ -16,7 +17,15 @@ import {
   SafeAreaProvider,
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
-import { addChatListener, logout, setEnvironment, startChat } from 'react-native-revechat';
+import {
+  addChatListener,
+  getChatState,
+  logout,
+  setEnvironment,
+  setLoggedIn as reportAppLogin,
+  startChat,
+  type ChatState,
+} from 'react-native-revechat';
 
 const ORANGE = '#EF6C00';
 const STORAGE_KEY = 'revechat_example_form';
@@ -39,6 +48,7 @@ const LANGUAGES: { value: LanguageChoice; label: string }[] = [
   { value: 'ar', label: 'Arabic' },
 ];
 
+
 export default function App() {
   return (
     <SafeAreaProvider>
@@ -53,6 +63,12 @@ function Home() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
+  const [subscriberNumber, setSubscriberNumber] = useState('');
+  // Bot login webhook: the token from the chatbot's webhook configuration, and whether the customer is logged in.
+  const [webhookToken, setWebhookToken] = useState('');
+  const [loggedIn, setLoggedIn] = useState(false);
+  // Optional app id sent as app_bundle_name; empty sends the app's own package name / bundle identifier.
+  const [appBundleId, setAppBundleId] = useState('');
   const [busy, setBusy] = useState(false);
   const [customFont, setCustomFont] = useState(false);
   const [language, setLanguage] = useState<LanguageChoice>('system');
@@ -65,6 +81,24 @@ function Home() {
   const [events, setEvents] = useState<string[]>([]);
   // STC SDK: false = production (the default), true = UAT.
   const [uat, setUat] = useState(false);
+  // Whether a chat is running: the floating OPEN CHAT button is shown only while it is 'active'.
+  const [chatState, setChatState] = useState<ChatState>('inactive');
+
+  // Read the state when the app starts and whenever it comes back to the foreground; chatState events update it.
+  useEffect(() => {
+    const refresh = () => getChatState().then(setChatState).catch(() => {});
+    refresh();
+    const stopState = addChatListener('chatState', e => setChatState(e.state));
+    const appState = AppState.addEventListener('change', next => {
+      if (next === 'active') {
+        refresh();
+      }
+    });
+    return () => {
+      stopState();
+      appState.remove();
+    };
+  }, []);
 
   // Bot callbacks: shown on screen and logged, so they can be checked while a bot chat runs.
   useEffect(() => {
@@ -76,15 +110,27 @@ function Home() {
     const stopHook = addChatListener('webHook', e => add(`webHook  ${e.script}`));
     const stopEnd = addChatListener('botFinished', () => add('botFinished'));
     const stopOpen = addChatListener('chatOpened', () => add('chatOpened'));
-    const stopClose = addChatListener('chatClosed', e => add(`chatClosed  reason=${e.reason}`));
+    const stopClose = addChatListener('chatClosed', e => add(`chatClosed  reason=${e.reason}  state=${e.state}`));
+    const stopState = addChatListener('chatState', e => add(`chatState  ${e.state}`));
     return () => {
       stopStart();
       stopHook();
       stopEnd();
       stopOpen();
       stopClose();
+      stopState();
     };
   }, []);
+
+  // The customer logs in to the host app: the SDK tells the chatbot (login webhook). The state is saved with the form.
+  const onLogin = () => {
+    setLoggedIn(true);
+    reportAppLogin(true, {
+      name: name.trim() || undefined,
+      phone: phone.trim() || undefined,
+      subscriberNumber: subscriberNumber.trim() || undefined,
+    }).catch(() => {});
+  };
 
   // Remember the form between launches.
   useEffect(() => {
@@ -96,6 +142,18 @@ function Home() {
           setName(saved.name ?? '');
           setEmail(saved.email ?? '');
           setPhone(saved.phone ?? '');
+          setSubscriberNumber(saved.subscriberNumber ?? '');
+          setWebhookToken(saved.webhookToken ?? '');
+          setLoggedIn(!!saved.loggedIn);
+          // The app starts with the customer still logged in: report it again (the SDK keeps it in memory only).
+          if (saved.loggedIn) {
+            reportAppLogin(true, {
+              name: saved.name || undefined,
+              phone: saved.phone || undefined,
+              subscriberNumber: saved.subscriberNumber || undefined,
+            }).catch(() => {});
+          }
+          setAppBundleId(saved.appBundleId ?? '');
           setCustomFont(!!saved.customFont);
           if (BACKGROUNDS.some(b => b.value === saved.background)) {
             setBackground(saved.background);
@@ -115,10 +173,16 @@ function Home() {
     if (restored) {
       AsyncStorage.setItem(
         STORAGE_KEY,
-        JSON.stringify({ accountId, name, email, phone, customFont, language, background, backgroundColor, uat }),
+        JSON.stringify({
+          accountId, name, email, phone, subscriberNumber, webhookToken, loggedIn, appBundleId,
+          customFont, language, background, backgroundColor, uat,
+        }),
       ).catch(() => {});
     }
-  }, [restored, accountId, name, email, phone, customFont, language, background, backgroundColor, uat]);
+  }, [
+    restored, accountId, name, email, phone, subscriberNumber, webhookToken, loggedIn, appBundleId,
+    customFont, language, background, backgroundColor, uat,
+  ]);
 
   const onStartChat = async () => {
     if (!accountId.trim()) {
@@ -139,13 +203,17 @@ function Home() {
           throw e;
         }
       }
-      // The four values are passed straight to the native Android / iOS SDK.
+      // The values are passed straight to the native Android / iOS SDK.
       await startChat({
         headerCloseButton: true,
         accountId: accountId.trim(),
         name: name.trim(),
         email: email.trim(),
         phone: phone.trim(),
+        subscriberNumber: subscriberNumber.trim() || undefined,
+        // The token for the bot's login webhook; the login state itself comes from the "Logged in" switch.
+        botWebhookToken: webhookToken.trim() || undefined,
+        appBundleId: appBundleId.trim() || undefined,
         // The language of the chat screens only; the host app itself is not changed. System follows the phone.
         language: language === 'system' ? undefined : language,
         // Background of the chat screens chosen by this host app; the exact colour wins over the theme.
@@ -182,7 +250,10 @@ function Home() {
   const onLogout = async () => {
     setBusy(true);
     try {
-      // Clears the local chat data and the visitor id: the next CHAT WITH US starts as a new visitor.
+      // The customer logs out of the app: tell the chatbot (if it was told they are logged in), then clear the local
+      // chat data and the visitor id, so the next CHAT WITH US starts as a new visitor.
+      setLoggedIn(false);
+      await reportAppLogin(false).catch(() => {});
       await logout();
       Alert.alert('ReveChat', 'Logged out. The next chat starts as a new visitor.');
     } catch (e) {
@@ -236,6 +307,38 @@ function Home() {
           value={phone}
           onChangeText={setPhone}
         />
+        <TextInput
+          style={styles.input}
+          placeholderTextColor="#999"
+          placeholder="Subscriber number (optional)"
+          keyboardType="phone-pad"
+          value={subscriberNumber}
+          onChangeText={setSubscriberNumber}
+        />
+        <View style={styles.row}>
+          <Text style={styles.rowLabel}>Logged in to the app</Text>
+          {/* Shows the state only: LOG IN / LOG OUT below change it. */}
+          <Switch value={loggedIn} disabled />
+        </View>
+        <TextInput
+          style={[styles.input, { marginTop: 12 }]}
+          placeholderTextColor="#999"
+          placeholder="Bot webhook token (optional)"
+          autoCapitalize="none"
+          autoCorrect={false}
+          secureTextEntry
+          value={webhookToken}
+          onChangeText={setWebhookToken}
+        />
+        <TextInput
+          style={styles.input}
+          placeholderTextColor="#999"
+          placeholder="App bundle ID (optional)"
+          autoCapitalize="none"
+          autoCorrect={false}
+          value={appBundleId}
+          onChangeText={setAppBundleId}
+        />
         <TouchableOpacity
           style={[styles.button, busy && styles.buttonDisabled]}
           disabled={busy}
@@ -245,8 +348,8 @@ function Home() {
         <TouchableOpacity
           style={[styles.logoutButton, busy && styles.buttonDisabled]}
           disabled={busy}
-          onPress={onLogout}>
-          <Text style={styles.logoutButtonText}>LOG OUT</Text>
+          onPress={loggedIn ? onLogout : onLogin}>
+          <Text style={styles.logoutButtonText}>{loggedIn ? 'LOG OUT' : 'LOG IN'}</Text>
         </TouchableOpacity>
         <View style={styles.row}>
           <Text style={styles.rowLabel}>Chat language</Text>
@@ -326,6 +429,7 @@ function Home() {
           <Text style={styles.rowLabel}>Server: {uat ? 'STC UAT' : 'STC production'}</Text>
           <Switch value={uat} onValueChange={setUat} />
         </View>
+        <Text style={styles.eventsTitle}>Chat state: {chatState}</Text>
         <Text style={styles.eventsTitle}>Chat events</Text>
         {events.length === 0 ? (
           <Text style={styles.eventLine}>None yet</Text>
@@ -337,6 +441,15 @@ function Home() {
           ))
         )}
       </ScrollView>
+      {chatState === 'active' && (
+        // Like a host app's own chat button: shown only while a chat is running.
+        <TouchableOpacity
+          style={[styles.floatingButton, { bottom: 24 + insets.bottom }]}
+          disabled={busy}
+          onPress={onStartChat}>
+          <Text style={styles.buttonText}>OPEN CHAT</Text>
+        </TouchableOpacity>
+      )}
     </View>
   );
 }
@@ -345,6 +458,15 @@ function Home() {
 // so the screen mirrors correctly when RTL is on.
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: '#fff' },
+  floatingButton: {
+    position: 'absolute',
+    end: 16,
+    backgroundColor: ORANGE,
+    borderRadius: 28,
+    paddingVertical: 14,
+    paddingHorizontal: 20,
+    elevation: 6,
+  },
   toolbar: {
     backgroundColor: ORANGE,
     color: '#fff',

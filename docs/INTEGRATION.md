@@ -5,7 +5,7 @@ Add live chat to an existing React Native app in about 15 minutes. Do the steps 
 
 **You need from ReveChat:** your **Account ID** (for example `2088935`).
 
-**SDK versions:** Android `3.4.9_stc`, iOS `ReveChatSDK 3.1.1-stc`. Each one connects to both the STC production and UAT
+**SDK versions:** Android `3.4.10_stc`, iOS `ReveChatSDK 3.1.2-stc`. Each one connects to both the STC production and UAT
 servers; see *Production or UAT* below.
 
 Works with React Native 0.73 or later, New Architecture and Hermes included. Not for Expo Go (use a development build).
@@ -15,7 +15,7 @@ Works with React Native 0.73 or later, New Architecture and Hermes included. Not
 ## Step 1. Install
 
 ```sh
-npm install git+ssh://git@github.com/revechatmobile/react-native-revechat-stc-uat.git#v0.1.2
+npm install git+ssh://git@github.com/revechatmobile/react-native-revechat-stc-uat.git#v0.1.3
 ```
 
 Autolinking does the rest. There is nothing to add to `MainApplication` or `AppDelegate`.
@@ -43,7 +43,7 @@ targetSdkVersion = 36
 **2.3 `android/gradle.properties`**: add the SDK version:
 
 ```properties
-ReveChat_sdkVersion=3.4.9_stc
+ReveChat_sdkVersion=3.4.10_stc
 ```
 
 The SDK's FileProviders use their own names (for example `${applicationId}.revechatsdk.provider`), so they do not clash
@@ -56,11 +56,11 @@ Run Gradle with JDK 17.0.14 or later (21 works too). Done with Android.
 ## Step 3. iOS (2 edits)
 
 **3.1 `ios/Podfile`: add one line, then install the pods.** The wrapper uses the ReveChat iOS SDK
-`ReveChatSDK 3.1.1-stc` (the STC build). Add this line inside your
+`ReveChatSDK 3.1.2-stc` (the STC build). Add this line inside your
 app's `target '<YourApp>' do` block:
 
 ```ruby
-pod 'ReveChatSDK', :podspec => 'https://static.revechat.com/sdk/ios/3.1.1-stc/ReveChatSDK.podspec.json'
+pod 'ReveChatSDK', :podspec => 'https://static.revechat.com/sdk/ios/3.1.2-stc/ReveChatSDK.podspec.json'
 ```
 
 ```sh
@@ -68,10 +68,10 @@ cd ios && pod install
 ```
 
 Its only dependency is `WebRTC-lib`. Keep your existing `use_frameworks!` setting (static or dynamic); no hooks or `ENV`
-flags are needed. `Podfile.lock` then shows `ReveChatSDK (3.1.1-stc)`. It connects to **STC production** unless you
+flags are needed. `Podfile.lock` then shows `ReveChatSDK (3.1.2-stc)`. It connects to **STC production** unless you
 call `setEnvironment('uat')` before `startChat`.
 
-**Coming from `3.1.0-stc-uat`?** Update the wrapper, add the line above, run `pod install`, then clean the build in
+**Coming from `3.1.0-stc-uat` or `3.1.1-stc`?** Update the wrapper, add or update the line above, run `pod install`, then clean the build in
 Xcode (*Product → Clean Build Folder*) and rebuild. If ReveChat tells you the SDK behind a version was replaced, clear
 CocoaPods' cached copy once and install again:
 
@@ -227,8 +227,9 @@ Call `logout()` when your user logs out, so the next person on the phone starts 
 messages.
 
 ```ts
-import { logout } from 'react-native-revechat';
+import { logout, setLoggedIn } from 'react-native-revechat';
 
+await setLoggedIn(false);             // tells the chatbot (see Logged-in customer)
 await logout();                       // then clear your own session
 // next time: startChat with the new user's name, email and phone
 ```
@@ -236,6 +237,8 @@ await logout();                       // then clear your own session
 It closes the open chat, and deletes the chat history, visitor and session IDs, saved name, email and phone, and the files
 the SDK stored (on Android including files downloaded from the agent; files saved to the shared Downloads or Pictures
 folders stay). The account ID, push token and chat sound setting are kept. It clears the server environment now selected.
+
+`logout()` works at any time, also before the chat screen has been opened since the app started.
 
 ---
 
@@ -259,8 +262,9 @@ await startChat({ accountId: ACCOUNT_ID, widgetId: 'your-widget-id' });
 | `webHook` | The server asks the app to run a script (the customer login step) | `{ script }` |
 | `botFinished` | The chat ended | none |
 | `chatOpened` | The chat screen came to the front (unread count is 0) | none |
-| `chatClosed` | The chat screen closed, or the app went to the background | none |
+| `chatClosed` | The chat screen closed, or the app went to the background | `{ reason, state }`: `reason` is `'dismissed'` or `'background'`; `state` is `'active'` or `'inactive'` |
 | `unreadCount` | The number of messages received while the chat was not open changed | `{ count }` |
+| `chatState` | A chat started or ended (see *Show your chat button only while a chat runs*) | `{ state }`: `'active'` or `'inactive'` |
 | `notificationTap` | iOS only: the customer tapped a notification | see *iOS: notification banners* |
 
 Register once, for example in your root component:
@@ -276,7 +280,7 @@ export function useReveChatEvents() {
     getUnreadCount().then(setUnread);
     const remove = [
       addChatListener('botStart', ({ botId, sessionId }) => { /* keep the IDs */ }),
-      addChatListener('webHook', ({ script }) => { /* see Verified customer */ }),
+      addChatListener('webHook', ({ script }) => { /* see Logged-in customer */ }),
       addChatListener('botFinished', () => {}),
       addChatListener('chatOpened', () => {}),
       addChatListener('chatClosed', () => {}),
@@ -291,16 +295,74 @@ export function useReveChatEvents() {
 
 ---
 
-## Verified customer
+## Logged-in customer (chatbot login)
 
-The SDK does not take your login token. `name`, `email` and `phone` are plain details, not proof of identity. Your app
-logs the customer in to the bot the same way your website does:
+The chatbot keeps, for each bot session, whether the customer is logged in to your app, so it knows who it is talking
+to. Your app tells the SDK when the customer logs in and out, and the SDK passes it on to the bot through the bot's login
+webhook:
 
-1. `startChat` with your `widgetId`.
-2. The bot starts and sends the `webHook` event with a script like
-   `functionName({"chatbot_id":"...","session_id":"..."});`.
-3. Your app reads the two IDs and calls **your own** login webhook with the customer's token.
-4. The bot continues, knowing who the customer is.
+1. Collect the token from your bot's **webhook settings** on the ReveChat dashboard and pass it with `startChat` as
+   `botWebhookToken`. Without it the SDK makes no webhook call. The SDK keeps it, also across `logout()`; `botWebhookToken: ''` clears it.
+2. Call `setLoggedIn(true, { name, phone, subscriberNumber })` when the customer logs in, and again each time the app
+   starts with a customer already logged in (the SDK keeps the login state in memory only).
+3. Call `setLoggedIn(false)` when the customer logs out, then `logout()` to also clear the chat on the phone.
+
+A login made before any chat is open is sent once the next bot conversation has started, so the order of `setLoggedIn`
+and `startChat` does not matter.
+
+```ts
+import { setLoggedIn, logout, startChat } from 'react-native-revechat';
+
+// The customer logs in to your app, and again when the app starts with a customer already logged in
+// (the SDK keeps the state in memory only):
+await setLoggedIn(true, { name: customer.name, phone: customer.phone, subscriberNumber: customer.subscriberNumber });
+
+// The customer logs out of your app:
+await setLoggedIn(false);
+await logout(); // also clears the local chat history and the visitor (optional)
+
+await startChat({
+  accountId: ACCOUNT_ID,
+  botWebhookToken: WEBHOOK_TOKEN, // from the bot's webhook settings on the ReveChat dashboard
+  name: customer?.name,
+  phone: customer?.phone,
+});
+```
+
+When the SDK calls the webhook:
+
+| Situation | Call |
+|---|---|
+| Login or logout while a bot conversation is open | Right away, for that conversation |
+| Login while no bot conversation is open (for example before the first chat) | About 2 seconds after the next bot conversation starts or resumes, if it is still open (the server accepts the call only once the bot session exists) |
+| Bot conversation starts and the server already has the same state for it | None |
+| Logged-out customer whose session has had no call | None (the server treats it as logged out) |
+| The bot sends `loginToChatbot({"chatbot_id":"...","session_id":"..."})` | Always |
+| `logout()` | None; the next chat is a new visitor |
+
+The SDK posts to `https://<server>/chat-websocket/api/webhook/v1/chatbot/<botId>/login`, where `<server>` is the one
+chosen with `setEnvironment`, with `Authorization: Bearer <token>`. `botId` and `sessionId` are the values the
+`botStart` event gives your app:
+
+```json
+{
+  "sessionId": "<botStart sessionId>",
+  "botId": "<botStart botId>",
+  "data": { "isLoggedIn": true, "name": "...", "phone": "...", "subscriberNumber": "..." }
+}
+```
+
+A logout is sent as `{"isLoggedIn": false, "name": "", "phone": ""}`. `name` and `phone` left out of `setLoggedIn` use
+the visitor details of `startChat`; `subscriberNumber` left out keeps the current one, and `setLoggedIn(false)` clears
+it. What the server last accepted is saved per account, so restarting the app does not send it again. Nothing is called
+until a token has been passed. `startChat({ isLoggedIn })` still works and goes through the same path; left out, the
+current state stays.
+
+The `webHook` listener still receives every script the bot sends, and `botStart` and `botFinished` are also available;
+see `docs/logout-and-bot-callbacks.md`.
+
+If your own server calls the login webhook instead, leave `botWebhookToken` out and call it when the bot sends
+the `webHook` event with `functionName({"chatbot_id":"...","session_id":"..."});`:
 
 ```ts
 addChatListener('webHook', ({ script }) => {
@@ -316,11 +378,110 @@ addChatListener('webHook', ({ script }) => {
 });
 ```
 
-The `session_id` to send is the one in the `webHook` script.
+---
+
+## Show your chat button only while a chat runs
+
+A chat is `'active'` during a bot, AI agent or live agent conversation, including waiting in the queue or for a
+transfer to an agent, and `'inactive'` otherwise. Opening the chat screen alone does not make it active.
+
+- **Ask at any time** with `getChatState()`: when the app starts and when it comes back to the foreground.
+- **Hear about changes** with the `chatState` event, sent only when the state changes. `chatClosed` also gives the
+  state at the moment the chat screen closes.
+
+| Case | `getChatState()` | Events |
+|---|---|---|
+| The visitor starts a chat (bot, AI agent or live agent) | `'active'` | `chatState` `{ state: 'active' }` |
+| Waiting in the queue or for a transfer to an agent | `'active'` | none (already active) |
+| The visitor leaves the chat screen while the chat runs | `'active'` | `chatClosed` `{ reason: 'dismissed', state: 'active' }` |
+| The chat ends (visitor, agent, bot, timeout) | `'inactive'` | `chatState` `{ state: 'inactive' }` |
+| `startChat` opens the chat screen after the last chat ended, and no new chat is started | `'inactive'` | `chatOpened`, then `chatClosed` `{ state: 'inactive' }`; no `chatState` |
+| `logout()` | `'inactive'` | `chatState` `{ state: 'inactive' }` (when a chat was active) |
+| The app was closed and started again | the last known state | `chatState` when the SDK connects again and the state is different |
+
+A hook that keeps the state up to date, and a screen that shows the button with it:
+
+```tsx
+import { useEffect, useState } from 'react';
+import { AppState, View } from 'react-native';
+import { addChatListener, getChatState, logout, startChat, type ChatState } from 'react-native-revechat';
+
+export function useChatState(): ChatState {
+  const [state, setState] = useState<ChatState>('inactive');
+  useEffect(() => {
+    // 1. Ask when the app starts and whenever it comes back to the foreground.
+    const refresh = () => getChatState().then(setState).catch(() => {});
+    refresh();
+    const appState = AppState.addEventListener('change', (next) => {
+      if (next === 'active') {
+        refresh();
+      }
+    });
+    // 2. Hear about changes (only when the state changes).
+    const stopState = addChatListener('chatState', ({ state }) => setState(state));
+    // 3. The state at the moment the chat screen closes.
+    const stopClose = addChatListener('chatClosed', ({ state }) => {
+      if (state) {
+        setState(state);
+      }
+    });
+    return () => {
+      appState.remove();
+      stopState();
+      stopClose();
+    };
+  }, []);
+  return state;
+}
+
+function HomeScreen() {
+  const chatState = useChatState();
+  return (
+    <View style={{ flex: 1 }}>
+      {/* ...your screen... */}
+      {chatState === 'active' && <ChatButton onPress={() => startChat({ accountId: ACCOUNT_ID })} />}
+    </View>
+  );
+}
+
+// 4. Logout: the state becomes 'inactive' and the 'chatState' listener gets { state: 'inactive' }.
+await logout();
+```
+
+Each case on its own:
+
+```ts
+// Ask once, for example before showing the home screen.
+const state = await getChatState();                       // 'active' | 'inactive'
+
+// Changes only.
+const stop = addChatListener('chatState', ({ state }) => console.log('chat is', state));
+stop();                                                    // stop listening
+
+// When the chat screen closes: why, and whether a chat still runs.
+addChatListener('chatClosed', ({ reason, state }) => {
+  // reason: 'dismissed' (closed) or 'background' (the app went to the background)
+  // state:  'active' (show your chat button) or 'inactive' (hide it)
+});
+```
+
+After the app restarts, `getChatState()` gives the last known state until the SDK connects again; a chat that ended
+while the app was closed is reported when the chat screen next connects. It needs an SDK build with chat state; older
+builds always give `'inactive'`. The Android and iOS native calls are in `docs/logout-and-bot-callbacks.md`, section 3.
 
 ---
 
 ## Optional
+
+### App id
+The chat server sees your app's package name (Android) or bundle identifier (iOS) as `app_bundle_name`. To send another
+id, for example the same one on both platforms, pass `appBundleId`:
+
+```ts
+await startChat({ accountId: ACCOUNT_ID, appBundleId: 'com.example.app' });
+```
+
+It is kept until you pass another one, also across `logout()`; `appBundleId: ''` goes back to the app's own id.
 
 ### Pass the logged-in user
 Pass `name`, `email` and `phone` from your login so the visitor does not fill the SDK's pre-chat form. Leave a field out to
@@ -513,17 +674,21 @@ to remove an account's data (for example on logout). Nothing else is needed.
 | `clearAccountData(accountId)` | Android, iOS | Deletes the history and visitor identity stored for one account (for example on logout). Android `3.4.9_stc`, iOS `3.1.1-stc`. |
 | `setEnvironment('production' \| 'uat')` | Android, iOS | Chooses the STC server. See *Production or UAT*. |
 | `logout()` | Android, iOS | Closes the chat and clears the visitor's local history and identity. Call it when your app's user logs out. |
-| `addChatListener(event, listener)` | Android, iOS | `'botStart'`, `'webHook'`, `'botFinished'` (bot login), `'chatOpened'`, `'chatClosed'`, `'unreadCount'` (chat screen and unread badge) and, on iOS, `'notificationTap'`. Returns a function that removes the listener. |
+| `addChatListener(event, listener)` | Android, iOS | `'botStart'`, `'webHook'`, `'botFinished'` (bot login), `'chatOpened'`, `'chatClosed'`, `'unreadCount'` (chat screen and unread badge), `'chatState'` (a chat started or ended) and, on iOS, `'notificationTap'`. Returns a function that removes the listener. |
+| `getChatState()` | Android, iOS | `'active'` while a chat runs, otherwise `'inactive'`; see [Show your chat button only while a chat runs](#show-your-chat-button-only-while-a-chat-runs). |
+| `setLoggedIn(loggedIn, { name?, phone?, subscriberNumber? })` | Android, iOS | Tells the chatbot that your app's customer logged in or out. See [Logged-in customer](#logged-in-customer-chatbot-login). |
 | `setServiceNotification({ title, content })` | Android | Text of the chat service notification. |
 | `getUnreadCount()` | Android, iOS | Messages that arrived while the chat screen was closed, for a badge on your chat button. |
 
 Also available with these SDK versions:
 
 - `startChat({ ..., subscriberNumber })`: see [Pass the subscriber number](#pass-the-subscriber-number).
+- `startChat({ ..., botWebhookToken, isLoggedIn })`: see [Logged-in customer](#logged-in-customer-chatbot-login).
+- `startChat({ ..., appBundleId })`: see [App id](#app-id).
 - `startChat({ ..., headerCloseButton: true })`: a close (X) button in the chat header. It asks for confirmation and
   does what "Close Chat" in the menu does, and shows only while "Close Chat" is available. Off by default.
 - `startChat({ ..., hideHeaderMenu, closeWindowOnChatClose })`: see
-  [STC: header menu and closing the chat](#stc-header-menu-and-closing-the-chat). Both are off by default in builds other
+  [Header menu and closing the chat](#header-menu-and-closing-the-chat). Both are off by default in builds other
   than STC.
 - `chatClosed` gives `{ reason }`: `'dismissed'` (the chat screen was closed) or `'background'` (the app went to the
   background).
@@ -553,7 +718,7 @@ Calls that do not apply to the platform resolve without error, so you need no `P
 | Android: `Duplicate class android.support.v4...` | Add `android.enableJetifier=true` to `gradle.properties` (SDK 3.4.0 only). |
 | The chat still uses the system font | Android: the file must be in `android/app/src/main/assets/fonts/` and the app rebuilt. iOS: the file must be listed in the target's *Build Phases → Copy Bundle Resources*. On both: pass the **file name** (`Cairo-Regular.ttf`), not the font family name, and use an SDK version with font support (older SDKs ignore `font`). The Android log line `ReveChatFont: font file not found in assets` and the iOS log line `font file not found in the app bundle` name the file that was not found. |
 | iOS: crash at launch, `Symbol not found: ...hermes3cdp11CDPDebugAPI...` | A Release Hermes is left in `ios/Pods` from an earlier Release build. `rm -rf ios/Pods/hermes-engine && pod install`. Not ReveChat-specific. |
-| iOS `pod install`: `Unable to find a specification for ReveChatSDK (= 3.1.1-stc)` | The `pod 'ReveChatSDK', :podspec => ...` line is missing from your app target. Step 3.1. |
+| iOS `pod install`: `Unable to find a specification for ReveChatSDK (= 3.1.2-stc)` | The `pod 'ReveChatSDK', :podspec => ...` line is missing from your app target. Step 3.1. |
 | iOS: app closes when the chat uses the camera, microphone or photos | Step 3.2 (the four `Info.plist` keys). |
 | iOS build: `IPHONEOS_DEPLOYMENT_TARGET is set to 13.4, but the range of supported deployment target versions is 15.0 to ...` | Step 3.1, the Xcode 27 `post_install` addition. |
 | iOS device: the app does not start, `UIScene life cycle is required for apps built with this SDK` | Step 3.3 (scene delegate). |
@@ -572,7 +737,7 @@ Calls that do not apply to the platform resolve without error, so you need no `P
 |---|---|---|
 | React Native | 0.86.2 (New Architecture, Hermes) | 0.86.2 (New Architecture, Hermes, static frameworks, prebuilt RN dependencies) |
 | Minimum OS | Android 7.0 (`minSdkVersion` 24) | iOS 15.0 |
-| SDK version | `3.4.9_stc` | `3.1.1-stc` |
+| SDK version | `3.4.10_stc` | `3.1.2-stc` |
 
 **Not supported:** runtime theming of the widget colours from the app (only the background can be chosen), Huawei HMS push.
 

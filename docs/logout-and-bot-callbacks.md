@@ -5,7 +5,7 @@ Covers the Android SDK, the iOS SDK and the React Native wrapper.
 
 - [1. Logout](#1-logout)
 - [2. Bot callbacks](#2-bot-callbacks)
-- [3. Chat screen events](#3-chat-screen-events-opened-closed-unread-count)
+- [3. Chat screen events](#3-chat-screen-events-opened-closed-unread-count-chat-state)
 - [4. Telling the bot who the customer is](#4-telling-the-bot-who-the-customer-is)
 - [5. Notes](#5-notes)
 
@@ -196,7 +196,7 @@ stopStart(); stopHook(); stopEnd();
 
 ---
 
-## 3. Chat screen events (opened, closed, unread count)
+## 3. Chat screen events (opened, closed, unread count, chat state)
 
 For a badge on your own chat button and to know when the chat is on screen. The same three events exist on Android,
 iOS and React Native.
@@ -246,6 +246,179 @@ const unread = await getUnreadCount();
 Needs Android SDK 3.4.8 or later and an iOS SDK with `unreadMessageCount`; an older SDK sends no events and
 `getUnreadCount()` resolves 0.
 
+### Chat state: is a chat running?
+
+Use it to show your own "open chat" button only while there is a chat to go back to. A chat is **active** during a
+bot, AI agent or live agent conversation, including waiting in the queue or for a transfer to an agent. Opening the
+chat screen alone does not make it active.
+
+There are two ways to use it, and an app normally uses both:
+
+- **Ask at any time:** `ReveChat.isChatActive()` on Android, `[[ReveChatManager sharedManager] isChatActive]` on iOS,
+  `getChatState()` in React Native. Ask when the app starts and when it comes back to the foreground.
+- **Hear about changes:** the chat state event, sent only when the state changes. The chat closed event also carries
+  the current state.
+
+What the app sees in each case:
+
+| Case | Ask | Events |
+|---|---|---|
+| The visitor starts a chat (bot, AI agent or live agent) | active | chat state: active |
+| Waiting in the queue or for a transfer to an agent | active | none (already active) |
+| The visitor leaves the chat screen while the chat runs | active | chat closed, state active |
+| The chat ends (visitor, agent, bot, timeout) | inactive | chat state: inactive |
+| The app opens the chat screen after the last chat ended, and no new chat is started | inactive | chat opened, then chat closed with state inactive; no chat state event |
+| Logout | inactive | chat state: inactive (when a chat was active) |
+| The app was closed and started again | the last known state | chat state when the SDK connects again and the state is different |
+
+After a restart the SDK only knows the last state it saw. A chat that ended while the app was closed is reported when
+the chat screen next connects. Events are delivered on the main thread.
+
+#### Android
+
+```java
+// 1. Ask: in onResume of the screen with your chat button. The Context lets the SDK read the saved state even
+//    before the chat was opened since the app started.
+chatButton.setVisibility(ReveChat.isChatActive(this) ? View.VISIBLE : View.GONE);
+
+// 2. Hear about changes (only when the state changes, on the main thread).
+REVEChatStateListener stateListener = active -> chatButton.setVisibility(active ? View.VISIBLE : View.GONE);
+REVEChatEventManager.INSTANCE.addChatStateListener(stateListener);
+
+// 3. When the chat screen closes, decide from the current state.
+REVEChatEventManager.INSTANCE.addWindowListener(new REVEChatWindowListener() {
+    @Override public void onChatOpened() { }
+    @Override public void onChatClosed() {
+        chatButton.setVisibility(ReveChat.isChatActive() ? View.VISIBLE : View.GONE);
+    }
+    @Override public void onUnreadCountChanged(int count) { }
+});
+
+// 4. Logout: the state becomes inactive and stateListener is called with false.
+ReveChat.logout();
+
+// When the screen goes away:
+REVEChatEventManager.INSTANCE.removeChatStateListener(stateListener);
+```
+
+Kotlin:
+
+```kotlin
+chatButton.isVisible = ReveChat.isChatActive(this)
+val stateListener = REVEChatStateListener { active -> chatButton.isVisible = active }
+REVEChatEventManager.addChatStateListener(stateListener)
+// ...
+REVEChatEventManager.removeChatStateListener(stateListener)
+```
+
+#### iOS
+
+```swift
+// 1. Ask: when the screen appears and when the app returns to the foreground.
+func refreshChatButton() {
+    chatButton.isHidden = !ReveChatManager.isChatActive()
+}
+refreshChatButton()
+NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification,
+                                       object: nil, queue: .main) { _ in refreshChatButton() }
+
+// 2. Hear about changes (only when the state changes, on the main thread).
+NotificationCenter.default.addObserver(forName: Notification.Name("ReveChatStateNotification"),
+                                       object: nil, queue: .main) { note in
+    let active = note.userInfo?["active"] as? Bool ?? false
+    chatButton.isHidden = !active
+}
+
+// 3. When the chat screen closes, decide from the current state.
+NotificationCenter.default.addObserver(forName: Notification.Name("ReveChatClosedNotification"),
+                                       object: nil, queue: .main) { _ in refreshChatButton() }
+
+// 4. Logout: the state becomes inactive and ReveChatStateNotification is posted with active = false.
+ReveChatManager.sharedManager().logout()
+```
+
+Objective-C:
+
+```objc
+self.chatButton.hidden = ![ReveChatManager isChatActive];
+[[NSNotificationCenter defaultCenter] addObserverForName:@"ReveChatStateNotification" object:nil
+                                                   queue:NSOperationQueue.mainQueue
+                                              usingBlock:^(NSNotification *note) {
+    self.chatButton.hidden = ![note.userInfo[@"active"] boolValue];
+}];
+```
+
+#### React Native
+
+A hook that keeps the state up to date, and a screen that uses it:
+
+```tsx
+import { useEffect, useState } from 'react';
+import { AppState, View } from 'react-native';
+import { addChatListener, getChatState, logout, startChat, type ChatState } from 'react-native-revechat';
+
+export function useChatState(): ChatState {
+  const [state, setState] = useState<ChatState>('inactive');
+  useEffect(() => {
+    // 1. Ask when the app starts and whenever it comes back to the foreground.
+    const refresh = () => getChatState().then(setState).catch(() => {});
+    refresh();
+    const appState = AppState.addEventListener('change', (next) => {
+      if (next === 'active') {
+        refresh();
+      }
+    });
+    // 2. Hear about changes (only when the state changes).
+    const stopState = addChatListener('chatState', ({ state }) => setState(state));
+    // 3. The state at the moment the chat screen closes.
+    const stopClose = addChatListener('chatClosed', ({ state }) => {
+      if (state) {
+        setState(state);
+      }
+    });
+    return () => {
+      appState.remove();
+      stopState();
+      stopClose();
+    };
+  }, []);
+  return state;
+}
+
+function HomeScreen() {
+  const chatState = useChatState();
+  return (
+    <View style={{ flex: 1 }}>
+      {/* ...your screen... */}
+      {chatState === 'active' && <ChatButton onPress={() => startChat({ accountId: ACCOUNT_ID })} />}
+    </View>
+  );
+}
+
+// 4. Logout: the state becomes 'inactive' and the 'chatState' listener gets { state: 'inactive' }.
+await logout();
+```
+
+Each case on its own:
+
+```ts
+// Ask once, for example before showing the home screen.
+const state = await getChatState();                       // 'active' | 'inactive'
+
+// Changes only.
+const stop = addChatListener('chatState', ({ state }) => console.log('chat is', state));
+stop();                                                    // stop listening
+
+// When the chat screen closes: why, and whether a chat still runs.
+addChatListener('chatClosed', ({ reason, state }) => {
+  // reason: 'dismissed' (closed) or 'background' (the app went to the background)
+  // state:  'active' (show your chat button) or 'inactive' (hide it)
+});
+```
+
+Needs an SDK build with chat state; older builds send no chat state event, give no state in chat closed, and report
+inactive when asked.
+
 ---
 
 ## 4. Telling the bot who the customer is
@@ -281,6 +454,45 @@ Reading the IDs on Android:
 
 The customer's token never goes through the ReveChat SDK. The name and phone number passed in `setVisitorInfo` are
 plain details, not proof of identity.
+
+### STC: the SDK calls the bot's login webhook
+
+In the STC build the SDK calls the bot's login webhook on the chat server itself. The chatbot keeps, for each bot
+session, whether the customer is logged in, so the app reports its own login and logout and the SDK updates the bot.
+Give the SDK the token from the chatbot's webhook configuration on the dashboard once:
+
+| | Token | Customer logs in | Customer logs out |
+|---|---|---|---|
+| Android | `ReveChat.setBotWebhookToken(token)` | `ReveChat.onAppLogin(name, phone, subscriberNumber)` | `ReveChat.onAppLogout()` |
+| iOS | `ReveChatManager.sharedManager.botWebhookToken` | `[ReveChatManager.sharedManager onAppLoginWithName:phone:subscriberNumber:]` | `[ReveChatManager.sharedManager onAppLogout]` |
+| React Native | `startChat({ ..., botWebhookToken })` | `setLoggedIn(true, { name, phone, subscriberNumber })` | `setLoggedIn(false)` |
+
+Call the login method again when the app starts with a customer already logged in; the SDK keeps the state in memory
+only. The SDK calls the webhook:
+
+- right away when the customer logs in or out while a bot conversation is open;
+- about 2 seconds after the next bot conversation starts or resumes, after a login made while no conversation was open
+  (the server accepts the call only once the bot session exists; it is skipped if the conversation ended meanwhile);
+- whenever the bot asks with `loginToChatbot({"chatbot_id":"...","session_id":"..."})` (step 3);
+- not when the server already has the same state for that conversation, and not for a logged-out customer whose
+  session has had no call (the server treats it as logged out).
+
+It posts to `https://<server>/chat-websocket/api/webhook/v1/chatbot/<botId>/login` (`<server>` follows the selected
+environment) with `Authorization: Bearer <token>`, and the IDs of the bot start event:
+
+```json
+{
+  "sessionId": "<bot start sessionId>",
+  "botId": "<bot start botId>",
+  "data": { "isLoggedIn": true, "name": "...", "phone": "...", "subscriberNumber": "..." }
+}
+```
+
+A logout is sent with an empty `name` and `phone` and no `subscriberNumber`. `name` and `phone` not given at login come
+from the visitor info. What the server last accepted is saved per account, so an app restart does not send it again.
+Nothing is called without a token. The webhook event still reaches the app. Logout (`logout()`) forgets the login
+without a call, as the next chat is a new visitor; it keeps the token and the app id. On Android, call
+`ReveChat.logout(context)` so that the chat data is also cleared before the chat was opened since the app started.
 
 ---
 

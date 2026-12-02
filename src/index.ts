@@ -11,6 +11,14 @@ export type FontOptions = {
   bold?: string;
 };
 
+type KeptWhenLeftOut =
+  | 'hideHeaderMenu'
+  | 'closeWindowOnChatClose'
+  | 'subscriberNumber'
+  | 'botWebhookToken'
+  | 'isLoggedIn'
+  | 'appBundleId';
+
 export type StartChatOptions = {
   /** Your ReveChat account ID, for example '1234567'. */
   accountId: string;
@@ -20,10 +28,28 @@ export type StartChatOptions = {
    */
   widgetId?: string;
   /**
-   * The customer's subscriber number, sent to the chat server with the login as `subscriber_number`. Nothing is sent
-   * when it is left out. It needs Android `3.4.9_stc` or later and iOS `3.1.1-stc` or later.
+   * The customer's subscriber number, sent to the chat server with the login as `subscriber_number`. Left out, the
+   * current one stays (for example one passed to `setLoggedIn`); `''` clears it, and `logout()` / `setLoggedIn(false)`
+   * clear it. It needs Android `3.4.9_stc` or later and iOS `3.1.1-stc` or later.
    */
   subscriberNumber?: string;
+  /**
+   * The token from the chatbot's webhook configuration on the dashboard. When the bot asks for the login (its
+   * `loginToChatbot` script), the SDK calls the bot's login webhook with it and sends `isLoggedIn`, `name`, `phone` and `subscriberNumber` (when given).
+   * Kept until you pass another one, also across `logout()`; leave it out to keep the current one, pass `''` to
+   * clear it (then nothing is called). STC build only; other builds ignore it.
+   */
+  botWebhookToken?: string;
+  /**
+   * Whether the customer is logged in to your app, for the bot's login webhook. Left out, the current state stays;
+   * prefer `setLoggedIn()` at your app's login and logout.
+   */
+  isLoggedIn?: boolean;
+  /**
+   * The app id the chat server sees (`app_bundle_name`), for example the same id on Android and iOS. Kept until you
+   * pass another one, also across `logout()`; pass `''` to go back to the app's own package name / bundle identifier.
+   */
+  appBundleId?: string;
   /**
    * Shows a close (X) button in the chat header that does what "Close Chat" in the menu does. It appears only while
    * "Close Chat" is available. Off by default.
@@ -67,15 +93,18 @@ export type ServiceNotificationOptions = {
 export type ReveChatEnvironment = 'production' | 'uat';
 
 type ReveChatNative = {
-  // The two chat window options stay optional: left out, the SDK build's default applies.
+  // The chat window options stay optional (left out, the SDK build's default applies), and so do the login options
+  // (left out, the SDK keeps the current value).
   startChat(
-    options: Required<Omit<StartChatOptions, 'font' | 'hideHeaderMenu' | 'closeWindowOnChatClose'>> &
-      Pick<StartChatOptions, 'hideHeaderMenu' | 'closeWindowOnChatClose'> & { font: Required<FontOptions> },
+    options: Required<Omit<StartChatOptions, 'font' | KeptWhenLeftOut>> &
+      Pick<StartChatOptions, KeptWhenLeftOut> & { font: Required<FontOptions> },
   ): Promise<void>;
   setDeviceToken(token: string): Promise<void>;
   clearAccountData(accountId: string): Promise<void>;
   logout(): Promise<void>;
+  setLoggedIn(loggedIn: boolean, details: LoginDetails | null): Promise<void>;
   getUnreadCount(): Promise<number>;
+  getChatState(): Promise<ChatState>;
   setEnvironment(environment: ReveChatEnvironment): Promise<void>;
   handlePushMessage(data: Record<string, string>): Promise<void>;
   setLogEnabled(enabled: boolean): Promise<void>;
@@ -115,7 +144,11 @@ export async function startChat(options: StartChatOptions): Promise<void> {
     email: options.email ?? '',
     phone: options.phone ?? '',
     widgetId: options.widgetId ?? '',
-    subscriberNumber: options.subscriberNumber?.trim() ?? '',
+    // Sent only when given: left out, the SDK keeps the current value ('' clears it).
+    ...(options.subscriberNumber === undefined ? {} : { subscriberNumber: options.subscriberNumber.trim() }),
+    ...(options.botWebhookToken === undefined ? {} : { botWebhookToken: options.botWebhookToken.trim() }),
+    ...(options.isLoggedIn === undefined ? {} : { isLoggedIn: options.isLoggedIn }),
+    ...(options.appBundleId === undefined ? {} : { appBundleId: options.appBundleId.trim() }),
     headerCloseButton: options.headerCloseButton ?? false,
     // Sent only when given, so the SDK build keeps its own default.
     ...(options.hideHeaderMenu === undefined ? {} : { hideHeaderMenu: options.hideHeaderMenu }),
@@ -173,6 +206,30 @@ export async function logout(): Promise<void> {
   return native().logout();
 }
 
+/** The logged-in customer's details for the chatbot's login webhook (STC). */
+export type LoginDetails = {
+  name?: string;
+  phone?: string;
+  subscriberNumber?: string;
+};
+
+/**
+ * Call when the customer logs in to or out of your app, and with `true` again when the app starts with a customer
+ * already logged in. In the STC build the SDK tells the chatbot through its login webhook (needs `botWebhookToken`):
+ * right away while a bot conversation is open, otherwise about 2 seconds after the next one starts. Nothing is sent
+ * again while the server already has the same state; a logout is sent only when the bot was told the customer is
+ * logged in.
+ * `details` (login only): the name and phone left out use the visitor details from `startChat`, `subscriberNumber`
+ * left out keeps the current one. A logout clears the subscriber number; the visitor and chat history stay (call
+ * `logout()` to remove them).
+ */
+export async function setLoggedIn(loggedIn: boolean, details?: LoginDetails): Promise<void> {
+  if (!isSupported) {
+    return;
+  }
+  return native().setLoggedIn(loggedIn, details ?? null);
+}
+
 /**
  * Messages from the agent or bot that arrived while the chat screen was not open: for a badge on your own chat button.
  * Reset to 0 when the chat opens and deleted by `logout()`. Resolves 0 on an SDK without the counter (Android 3.4.8 or
@@ -183,6 +240,19 @@ export async function getUnreadCount(): Promise<number> {
     return 0;
   }
   return native().getUnreadCount();
+}
+
+/**
+ * Whether a chat is running: `'active'` during a bot, AI agent or live agent conversation (also while waiting in the
+ * queue or for a transfer), `'inactive'` otherwise. Opening the chat screen alone does not make it active. After the app
+ * restarts it is the last known state until the SDK connects again. Use it to show your own "open chat" button, and
+ * listen to `chatState` for changes. Resolves `'inactive'` on an SDK without chat state.
+ */
+export async function getChatState(): Promise<ChatState> {
+  if (!isSupported) {
+    return 'inactive';
+  }
+  return native().getChatState();
 }
 
 /**
@@ -231,12 +301,16 @@ const ReveChat = {
   setLogEnabled,
   setServiceNotification,
   getUnreadCount,
+  getChatState,
+  setLoggedIn,
 };
 export default ReveChat;
 
 export type BotStartEvent = { botId: string; sessionId: string };
 export type WebHookEvent = { script: string };
 export type UnreadCountEvent = { count: number };
+export type ChatState = 'active' | 'inactive';
+export type ChatStateEvent = { state: ChatState };
 
 /**
  * iOS: the user tapped a notification. Your app passes taps on from its notification delegate (see the README).
@@ -264,8 +338,13 @@ type ReveChatEventMap = {
   /** The chat screen came to the front. The unread count is already 0. */
   chatOpened: Record<string, never>;
   /** The chat screen left the front: closed, or the app went to the background. */
-  /** `reason`: the screen was closed, or the app went to the background. Missing on older SDKs. */
-  chatClosed: { reason?: 'dismissed' | 'background' };
+  /**
+   * `reason`: the screen was closed, or the app went to the background. `state`: whether a chat is still running, to
+   * decide about your "open chat" button. Both are missing on older SDKs.
+   */
+  chatClosed: { reason?: 'dismissed' | 'background'; state?: ChatState };
+  /** A chat started or ended (see `getChatState`). Sent only when the state changes. */
+  chatState: ChatStateEvent;
   /** The number of messages that arrived while the chat screen was not open changed. */
   unreadCount: UnreadCountEvent;
   /** iOS only: the user tapped a notification. Call `startChat` to open the chat. */
@@ -279,6 +358,7 @@ const EVENT_NAMES: Record<keyof ReveChatEventMap, string> = {
   chatOpened: 'ReveChatOpened',
   chatClosed: 'ReveChatClosed',
   unreadCount: 'ReveChatUnreadCount',
+  chatState: 'ReveChatState',
   notificationTap: 'ReveChatNotificationTap',
 };
 

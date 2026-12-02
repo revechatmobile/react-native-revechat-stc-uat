@@ -57,7 +57,24 @@ class ReveChatModule(context: ReactApplicationContext) : ReactContextBaseJavaMod
       // Empty puts the account's default widget back. Needs an SDK with setWidgetId (an older one ignores it).
       callSdk("setWidgetId", arrayOf(String::class.java), options.optString("widgetId").trim().ifEmpty { null })
       // Empty sends none. Needs an SDK with setSubscriberNumber (an older one ignores it).
-      callSdk("setSubscriberNumber", arrayOf(String::class.java), options.optString("subscriberNumber"))
+      // Left out, the current subscriber number stays (for example one set with setLoggedIn); '' clears it.
+      if (options.hasKey("subscriberNumber")) {
+        callSdk("setSubscriberNumber", arrayOf(String::class.java), options.optString("subscriberNumber"))
+      }
+      // The bot login webhook: its token and whether the customer is logged in. Needs an SDK with
+      // setBotWebhookToken / setVisitorLoggedIn (an older one ignores them). The token and the app id are kept when
+      // the option is left out (also across logout); an empty string clears them.
+      if (options.hasKey("botWebhookToken")) {
+        callSdk("setBotWebhookToken", arrayOf(String::class.java), options.optString("botWebhookToken"))
+      }
+      // isLoggedIn only when passed: an app that reports login with setLoggedIn() keeps that state.
+      if (options.hasKey("isLoggedIn") && !options.isNull("isLoggedIn")) {
+        callSdk("setVisitorLoggedIn", arrayOf(Boolean::class.javaPrimitiveType!!), options.getBoolean("isLoggedIn"))
+      }
+      // The app id sent as app_bundle_name; empty uses the app's package name.
+      if (options.hasKey("appBundleId")) {
+        callSdk("setAppBundleName", arrayOf(String::class.java), options.optString("appBundleId").trim().ifEmpty { null })
+      }
       applyBackground(options)
       // The header close (X) button. Needs an SDK with setHeaderCloseButtonEnabled (an older one ignores it).
       callSdk(
@@ -131,8 +148,14 @@ class ReveChatModule(context: ReactApplicationContext) : ReactContextBaseJavaMod
       return
     }
     try {
-      val method = ReveChat::class.java.getMethod("clearDataForAccount", String::class.java)
-      method.invoke(null, accountId.trim())
+      // With the context it also works before the chat was opened since the app started (newer SDKs).
+      try {
+        ReveChat::class.java
+          .getMethod("clearDataForAccount", android.content.Context::class.java, String::class.java)
+          .invoke(null, reactApplicationContext, accountId.trim())
+      } catch (e: NoSuchMethodException) {
+        ReveChat::class.java.getMethod("clearDataForAccount", String::class.java).invoke(null, accountId.trim())
+      }
       promise.resolve(null)
     } catch (e: NoSuchMethodException) {
       promise.reject("E_UNSUPPORTED", "This ReveChat SDK version cannot clear account data (needs 3.4.6 or later)", e)
@@ -177,7 +200,12 @@ class ReveChatModule(context: ReactApplicationContext) : ReactContextBaseJavaMod
   @ReactMethod
   fun logout(promise: Promise) {
     try {
-      ReveChat::class.java.getMethod("logout").invoke(null)
+      // With the context it also clears the chat before it was opened since the app started (newer SDKs).
+      try {
+        ReveChat::class.java.getMethod("logout", android.content.Context::class.java).invoke(null, reactApplicationContext)
+      } catch (e: NoSuchMethodException) {
+        ReveChat::class.java.getMethod("logout").invoke(null)
+      }
       promise.resolve(null)
     } catch (e: NoSuchMethodException) {
       promise.reject("E_UNSUPPORTED", "This ReveChat SDK version has no logout (needs a newer Android SDK)", e)
@@ -209,6 +237,7 @@ class ReveChatModule(context: ReactApplicationContext) : ReactContextBaseJavaMod
       registerEventListener()
       eventsRegistered = true
       registerWindowListener()
+      registerChatStateListener()
     } catch (e: Throwable) {
       // older SDK without com.revesoft.revechatsdk.event: the events simply never fire
     }
@@ -251,7 +280,10 @@ class ReveChatModule(context: ReactApplicationContext) : ReactContextBaseJavaMod
       val listener = java.lang.reflect.Proxy.newProxyInstance(listenerClass.classLoader, arrayOf(listenerClass)) { _, method, args ->
         when (method.name) {
           "onChatOpened" -> emit("ReveChatOpened", Arguments.createMap())
-          "onChatClosed" -> emit("ReveChatClosed", Arguments.createMap().apply { chatCloseReason()?.let { putString("reason", it) } })
+          "onChatClosed" -> emit("ReveChatClosed", Arguments.createMap().apply {
+            chatCloseReason()?.let { putString("reason", it) }
+            chatActive()?.let { putString("state", stateName(it)) }
+          })
           "onUnreadCountChanged" ->
             emit("ReveChatUnreadCount", Arguments.createMap().apply { putInt("count", (args?.getOrNull(0) as? Int) ?: 0) })
         }
@@ -262,6 +294,73 @@ class ReveChatModule(context: ReactApplicationContext) : ReactContextBaseJavaMod
     } catch (e: Throwable) {
       // older SDK without the window events: they simply never fire
     }
+  }
+
+  /** Chat started / ended. Only an SDK with REVEChatStateListener has it; on an older one it never fires. */
+  private fun registerChatStateListener() {
+    try {
+      val listenerClass = Class.forName("com.revesoft.revechatsdk.event.REVEChatStateListener")
+      val listener = java.lang.reflect.Proxy.newProxyInstance(listenerClass.classLoader, arrayOf(listenerClass)) { _, method, args ->
+        if (method.name == "onChatStateChanged") {
+          emit("ReveChatState", Arguments.createMap().apply { putString("state", stateName(args?.getOrNull(0) == true)) })
+        }
+        null
+      }
+      val manager = com.revesoft.revechatsdk.event.REVEChatEventManager
+      manager.javaClass.getMethod("addChatStateListener", listenerClass).invoke(manager, listener)
+    } catch (e: Throwable) {
+      // older SDK without the chat state: the event never fires
+    }
+  }
+
+  /** Whether a chat is running; null on an SDK that does not know. */
+  private fun chatActive(): Boolean? = try {
+    // With the context the saved state is read even before the first startChat since the app started.
+    ReveChat::class.java.getMethod("isChatActive", android.content.Context::class.java)
+      .invoke(null, reactApplicationContext.applicationContext) as? Boolean
+  } catch (e: NoSuchMethodException) {
+    try {
+      ReveChat::class.java.getMethod("isChatActive").invoke(null) as? Boolean
+    } catch (e: Throwable) {
+      null
+    }
+  } catch (e: Throwable) {
+    null
+  }
+
+  private fun stateName(active: Boolean) = if (active) "active" else "inactive"
+
+  /**
+   * The customer logged in to or out of the app: ReveChat.onAppLogin(name, phone, subscriberNumber) /
+   * onAppLogout(), which tell the chatbot through its login webhook. An SDK without them gets setVisitorLoggedIn.
+   */
+  @ReactMethod
+  fun setLoggedIn(loggedIn: Boolean, details: ReadableMap?, promise: Promise) {
+    try {
+      fun detail(key: String): String? = details?.optString(key)?.trim()?.ifEmpty { null }
+      try {
+        if (loggedIn) {
+          ReveChat::class.java
+            .getMethod("onAppLogin", String::class.java, String::class.java, String::class.java)
+            .invoke(null, detail("name"), detail("phone"), detail("subscriberNumber"))
+        } else {
+          ReveChat::class.java.getMethod("onAppLogout").invoke(null)
+        }
+      } catch (e: NoSuchMethodException) {
+        callSdk("setVisitorLoggedIn", arrayOf(Boolean::class.javaPrimitiveType!!), loggedIn)
+      }
+      promise.resolve(null)
+    } catch (e: java.lang.reflect.InvocationTargetException) {
+      promise.reject("E_LOGIN", e.targetException?.message ?: e.message, e.targetException ?: e)
+    } catch (e: Exception) {
+      promise.reject("E_LOGIN", e.message, e)
+    }
+  }
+
+  /** 'active' while a chat runs, otherwise 'inactive' (also on an SDK without the chat state). */
+  @ReactMethod
+  fun getChatState(promise: Promise) {
+    promise.resolve(stateName(chatActive() == true))
   }
 
   /** Why the chat screen closed; null on an SDK that does not say. */

@@ -1,3 +1,22 @@
+## 0.1.3
+
+* Android SDK `3.4.10_stc` and iOS SDK `3.1.2-stc`.
+* iOS: change the `ReveChatSDK` line in `ios/Podfile` to
+  `pod 'ReveChatSDK', :podspec => 'https://static.revechat.com/sdk/ios/3.1.2-stc/ReveChatSDK.podspec.json'`.
+* `setLoggedIn(loggedIn, { name, phone, subscriberNumber })`: your app tells the SDK when the customer logs in or out,
+  and the SDK updates the chatbot through its login webhook: right away while a bot conversation is open, otherwise
+  about 2 seconds after the next one starts. The same state is not sent twice for the same bot conversation.
+* `botWebhookToken` option for `startChat`: the token of the chatbot's login webhook. `isLoggedIn` is still accepted.
+* `getChatState()` and the `chatState` event: `'active'` while a bot, AI agent or live agent chat runs (also while
+  waiting for an agent), `'inactive'` otherwise, to show your own chat button only during a chat. `chatClosed` also
+  gives `state`.
+* `appBundleId` option for `startChat`: the app id the chat server sees as `app_bundle_name`.
+* `botWebhookToken`, `appBundleId`, `subscriberNumber` and `isLoggedIn` are kept when a `startChat` call leaves them
+  out; `logout()` keeps the token and the app id. Pass `''` to clear them.
+* Android: `logout()` and `clearAccountData()` also work when the chat screen has not been opened since the app started.
+* iOS: the chat screen closes when the app reloads its JavaScript (for example to switch language); before, it stayed
+  on top of the reloaded app.
+
 ## 0.1.2
 
 * Android SDK `3.4.9_stc` and iOS SDK `3.1.1-stc`.
