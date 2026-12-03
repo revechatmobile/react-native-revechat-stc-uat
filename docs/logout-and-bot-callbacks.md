@@ -471,9 +471,11 @@ Call the login method again when the app starts with a customer already logged i
 only. The SDK calls the webhook:
 
 - right away when the customer logs in or out while a bot conversation is open;
-- about 2 seconds after the next bot conversation starts or resumes, after a login made while no conversation was open
-  (the server accepts the call only once the bot session exists; it is skipped if the conversation ended meanwhile);
-- whenever the bot asks with `loginToChatbot({"chatbot_id":"...","session_id":"..."})` (step 3);
+- whenever the bot asks with `loginToChatbot({"chatbot_id":"...","session_id":"..."})` (step 3). This is how a login
+  made while no conversation was open (for example before the first chat) reaches the bot: the bot asks once its
+  session exists. The SDK makes no call of its own when a bot conversation starts or resumes: every call the server
+  accepts makes the bot send its welcome again, so a login change made while the app was closed reaches the bot in its
+  next conversation;
 - not when the server already has the same state for that conversation, and not for a logged-out customer whose
   session has had no call (the server treats it as logged out).
 

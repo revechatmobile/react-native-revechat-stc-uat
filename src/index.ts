@@ -216,9 +216,9 @@ export type LoginDetails = {
 /**
  * Call when the customer logs in to or out of your app, and with `true` again when the app starts with a customer
  * already logged in. In the STC build the SDK tells the chatbot through its login webhook (needs `botWebhookToken`):
- * right away while a bot conversation is open, otherwise about 2 seconds after the next one starts. Nothing is sent
- * again while the server already has the same state; a logout is sent only when the bot was told the customer is
- * logged in.
+ * right away while a bot conversation is open, otherwise when the bot asks for it (`loginToChatbot`) in the next one.
+ * Nothing is sent again while the server already has the same state; a logout is sent only when the bot was told the
+ * customer is logged in.
  * `details` (login only): the name and phone left out use the visitor details from `startChat`, `subscriberNumber`
  * left out keeps the current one. A logout clears the subscriber number; the visitor and chat history stay (call
  * `logout()` to remove them).

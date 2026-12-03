@@ -1,3 +1,17 @@
+## 0.1.4
+
+* Android SDK `3.4.11_stc` and iOS SDK `3.1.3-stc`.
+* iOS: change the `ReveChatSDK` line in `ios/Podfile` to
+  `pod 'ReveChatSDK', :podspec => 'https://static.revechat.com/sdk/ios/3.1.3-stc/ReveChatSDK.podspec.json'`.
+* Chatbot login (`setLoggedIn`): the SDK no longer calls the login webhook when a bot conversation starts or resumes.
+  The chatbot sends its welcome again for every login call it accepts, so with 0.1.3 a customer who logged in before
+  the chat could see the welcome twice. A login made before the chat now reaches the bot when the bot asks for it
+  (`loginToChatbot`) at the start of the conversation. A login or logout while a bot conversation is open is still
+  sent right away; a login change made while the app was closed reaches the bot in its next conversation.
+* The same login state is not sent twice, also while a call is still under way.
+* iOS: fixes a crash in the bot chat when the bot starts typing right after the chat list reloads.
+* Android and iOS: an error in a login webhook call (address, token or response) no longer crashes the app.
+
 ## 0.1.3
 
 * Android SDK `3.4.10_stc` and iOS SDK `3.1.2-stc`.

@@ -5,7 +5,7 @@ Add live chat to an existing React Native app in about 15 minutes. Do the steps 
 
 **You need from ReveChat:** your **Account ID** (for example `2088935`).
 
-**SDK versions:** Android `3.4.10_stc`, iOS `ReveChatSDK 3.1.2-stc`. Each one connects to both the STC production and UAT
+**SDK versions:** Android `3.4.11_stc`, iOS `ReveChatSDK 3.1.3-stc`. Each one connects to both the STC production and UAT
 servers; see *Production or UAT* below.
 
 Works with React Native 0.73 or later, New Architecture and Hermes included. Not for Expo Go (use a development build).
@@ -15,7 +15,7 @@ Works with React Native 0.73 or later, New Architecture and Hermes included. Not
 ## Step 1. Install
 
 ```sh
-npm install git+ssh://git@github.com/revechatmobile/react-native-revechat-stc-uat.git#v0.1.3
+npm install git+ssh://git@github.com/revechatmobile/react-native-revechat-stc-uat.git#v0.1.4
 ```
 
 Autolinking does the rest. There is nothing to add to `MainApplication` or `AppDelegate`.
@@ -43,7 +43,7 @@ targetSdkVersion = 36
 **2.3 `android/gradle.properties`**: add the SDK version:
 
 ```properties
-ReveChat_sdkVersion=3.4.10_stc
+ReveChat_sdkVersion=3.4.11_stc
 ```
 
 The SDK's FileProviders use their own names (for example `${applicationId}.revechatsdk.provider`), so they do not clash
@@ -56,11 +56,11 @@ Run Gradle with JDK 17.0.14 or later (21 works too). Done with Android.
 ## Step 3. iOS (2 edits)
 
 **3.1 `ios/Podfile`: add one line, then install the pods.** The wrapper uses the ReveChat iOS SDK
-`ReveChatSDK 3.1.2-stc` (the STC build). Add this line inside your
+`ReveChatSDK 3.1.3-stc` (the STC build). Add this line inside your
 app's `target '<YourApp>' do` block:
 
 ```ruby
-pod 'ReveChatSDK', :podspec => 'https://static.revechat.com/sdk/ios/3.1.2-stc/ReveChatSDK.podspec.json'
+pod 'ReveChatSDK', :podspec => 'https://static.revechat.com/sdk/ios/3.1.3-stc/ReveChatSDK.podspec.json'
 ```
 
 ```sh
@@ -68,10 +68,10 @@ cd ios && pod install
 ```
 
 Its only dependency is `WebRTC-lib`. Keep your existing `use_frameworks!` setting (static or dynamic); no hooks or `ENV`
-flags are needed. `Podfile.lock` then shows `ReveChatSDK (3.1.2-stc)`. It connects to **STC production** unless you
+flags are needed. `Podfile.lock` then shows `ReveChatSDK (3.1.3-stc)`. It connects to **STC production** unless you
 call `setEnvironment('uat')` before `startChat`.
 
-**Coming from `3.1.0-stc-uat` or `3.1.1-stc`?** Update the wrapper, add or update the line above, run `pod install`, then clean the build in
+**Coming from `3.1.0-stc-uat`, `3.1.1-stc` or `3.1.2-stc`?** Update the wrapper, add or update the line above, run `pod install`, then clean the build in
 Xcode (*Product → Clean Build Folder*) and rebuild. If ReveChat tells you the SDK behind a version was replaced, clear
 CocoaPods' cached copy once and install again:
 
@@ -334,8 +334,8 @@ When the SDK calls the webhook:
 | Situation | Call |
 |---|---|
 | Login or logout while a bot conversation is open | Right away, for that conversation |
-| Login while no bot conversation is open (for example before the first chat) | About 2 seconds after the next bot conversation starts or resumes, if it is still open (the server accepts the call only once the bot session exists) |
-| Bot conversation starts and the server already has the same state for it | None |
+| Login while no bot conversation is open (for example before the first chat) | When the bot asks for it with `loginToChatbot` in the next bot conversation |
+| Bot conversation starts or resumes (for example the app is reopened during a chat) | None of the SDK's own. A new conversation's bot asks for the login once its session exists; every call the server accepts makes the bot send its welcome again, so a login change made while the app was closed reaches the bot in its next conversation |
 | Logged-out customer whose session has had no call | None (the server treats it as logged out) |
 | The bot sends `loginToChatbot({"chatbot_id":"...","session_id":"..."})` | Always |
 | `logout()` | None; the next chat is a new visitor |
@@ -718,7 +718,7 @@ Calls that do not apply to the platform resolve without error, so you need no `P
 | Android: `Duplicate class android.support.v4...` | Add `android.enableJetifier=true` to `gradle.properties` (SDK 3.4.0 only). |
 | The chat still uses the system font | Android: the file must be in `android/app/src/main/assets/fonts/` and the app rebuilt. iOS: the file must be listed in the target's *Build Phases → Copy Bundle Resources*. On both: pass the **file name** (`Cairo-Regular.ttf`), not the font family name, and use an SDK version with font support (older SDKs ignore `font`). The Android log line `ReveChatFont: font file not found in assets` and the iOS log line `font file not found in the app bundle` name the file that was not found. |
 | iOS: crash at launch, `Symbol not found: ...hermes3cdp11CDPDebugAPI...` | A Release Hermes is left in `ios/Pods` from an earlier Release build. `rm -rf ios/Pods/hermes-engine && pod install`. Not ReveChat-specific. |
-| iOS `pod install`: `Unable to find a specification for ReveChatSDK (= 3.1.2-stc)` | The `pod 'ReveChatSDK', :podspec => ...` line is missing from your app target. Step 3.1. |
+| iOS `pod install`: `Unable to find a specification for ReveChatSDK (= 3.1.3-stc)` | The `pod 'ReveChatSDK', :podspec => ...` line is missing from your app target. Step 3.1. |
 | iOS: app closes when the chat uses the camera, microphone or photos | Step 3.2 (the four `Info.plist` keys). |
 | iOS build: `IPHONEOS_DEPLOYMENT_TARGET is set to 13.4, but the range of supported deployment target versions is 15.0 to ...` | Step 3.1, the Xcode 27 `post_install` addition. |
 | iOS device: the app does not start, `UIScene life cycle is required for apps built with this SDK` | Step 3.3 (scene delegate). |
@@ -737,7 +737,7 @@ Calls that do not apply to the platform resolve without error, so you need no `P
 |---|---|---|
 | React Native | 0.86.2 (New Architecture, Hermes) | 0.86.2 (New Architecture, Hermes, static frameworks, prebuilt RN dependencies) |
 | Minimum OS | Android 7.0 (`minSdkVersion` 24) | iOS 15.0 |
-| SDK version | `3.4.10_stc` | `3.1.2-stc` |
+| SDK version | `3.4.11_stc` | `3.1.3-stc` |
 
 **Not supported:** runtime theming of the widget colours from the app (only the background can be chosen), Huawei HMS push.
 
