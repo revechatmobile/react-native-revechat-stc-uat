@@ -5,7 +5,7 @@ Add live chat to an existing React Native app in about 15 minutes. Do the steps 
 
 **You need from ReveChat:** your **Account ID** (for example `2088935`).
 
-**SDK versions:** Android `3.4.11_stc`, iOS `ReveChatSDK 3.1.3-stc`. Each one connects to both the STC production and UAT
+**SDK versions:** Android `3.4.12_stc`, iOS `ReveChatSDK 3.1.3-stc`. Each one connects to both the STC production and UAT
 servers; see *Production or UAT* below.
 
 Works with React Native 0.73 or later, New Architecture and Hermes included. Not for Expo Go (use a development build).
@@ -43,7 +43,7 @@ targetSdkVersion = 36
 **2.3 `android/gradle.properties`**: add the SDK version:
 
 ```properties
-ReveChat_sdkVersion=3.4.11_stc
+ReveChat_sdkVersion=3.4.12_stc
 ```
 
 The SDK's FileProviders use their own names (for example `${applicationId}.revechatsdk.provider`), so they do not clash
@@ -218,6 +218,24 @@ Pass the options on every `startChat` call where you want them off: a call witho
   `'background'` if the app went to the background just before the screen closed.
 
 Both options need an SDK build that includes them; older builds ignore them.
+
+---
+
+## Chat closed while offline, and links into your app
+
+Two more options of `startChat`, both **off by default**:
+
+| Option of `startChat` | When `true` |
+|---|---|
+| `missedCloseMessage` | A **Chat closed** line when the chat ended while the app was offline, in the background or closed. Without it only **Start Chat Again** is shown, as on the website. |
+| `closeChatOnAppLink` | **Android.** A link in the chat that opens your own app closes the chat screen, so your app's screen for the link is shown instead of staying under the chat. The conversation goes on. |
+
+```ts
+await startChat({ accountId, missedCloseMessage: true, closeChatOnAppLink: true });
+```
+
+Pass them on every `startChat` call, like the options above. Android needs SDK `3.4.12_stc` or later; older builds
+ignore them.
 
 ---
 
@@ -690,6 +708,9 @@ Also available with these SDK versions:
 - `startChat({ ..., hideHeaderMenu, closeWindowOnChatClose })`: see
   [Header menu and closing the chat](#header-menu-and-closing-the-chat). Both are off by default in builds other
   than STC.
+- `startChat({ ..., missedCloseMessage, closeChatOnAppLink })`: see
+  [Chat closed while offline, and links into your app](#chat-closed-while-offline-and-links-into-your-app). Both are
+  off by default.
 - `chatClosed` gives `{ reason }`: `'dismissed'` (the chat screen was closed) or `'background'` (the app went to the
   background).
 
@@ -737,7 +758,7 @@ Calls that do not apply to the platform resolve without error, so you need no `P
 |---|---|---|
 | React Native | 0.86.2 (New Architecture, Hermes) | 0.86.2 (New Architecture, Hermes, static frameworks, prebuilt RN dependencies) |
 | Minimum OS | Android 7.0 (`minSdkVersion` 24) | iOS 15.0 |
-| SDK version | `3.4.11_stc` | `3.1.3-stc` |
+| SDK version | `3.4.12_stc` | `3.1.3-stc` |
 
 **Not supported:** runtime theming of the widget colours from the app (only the background can be chosen), Huawei HMS push.
 

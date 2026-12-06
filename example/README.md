@@ -12,7 +12,7 @@ cd ios && bundle install && bundle exec pod install && cd .. && npm run ios   # 
 ```
 
 - Android: compile/target SDK 36, min SDK 24, Kotlin 2.1.20, NDK 28.2. SDK version override:
-  `-PReveChat_sdkVersion=3.4.11_stc` (Jetifier in `gradle.properties` is only needed for 3.4.0).
+  `-PReveChat_sdkVersion=3.4.12_stc` (Jetifier in `gradle.properties` is only needed for 3.4.0).
 - iOS: deployment target 15.1, static frameworks (`USE_FRAMEWORKS=dynamic` to compare), ReveChatSDK `3.1.3-stc`
   from the hosted podspec named in `ios/Podfile` (one line; no hooks or ENV flags). Runs on the simulator.
 - The "Chat language" dropdown (System, English, Arabic) is passed to the SDK as `language`; the host app itself stays left-to-right.

@@ -56,6 +56,18 @@ export type StartChatOptions = {
    */
   headerCloseButton?: boolean;
   /**
+   * Adds a "Chat closed" line when the chat ended while the SDK was not connected (offline, app in the background or
+   * killed), so its own close message never arrived. Off by default, the same as the web widget.
+   */
+  missedCloseMessage?: boolean;
+  /**
+   * Android: closes the chat window when the visitor taps a link in the chat that opens your own app (a deep link, or
+   * a web link your app handles), so the screen your app opens for it is shown instead of staying under the chat. The
+   * conversation goes on and opens again from your chat button. Links to a browser or another app leave the chat open.
+   * Off by default.
+   */
+  closeChatOnAppLink?: boolean;
+  /**
    * Hides the menu button in the chat header; the close (X) button takes its place. Leave it out for the SDK build's
    * default: on in the STC build, off elsewhere.
    */
@@ -150,6 +162,8 @@ export async function startChat(options: StartChatOptions): Promise<void> {
     ...(options.isLoggedIn === undefined ? {} : { isLoggedIn: options.isLoggedIn }),
     ...(options.appBundleId === undefined ? {} : { appBundleId: options.appBundleId.trim() }),
     headerCloseButton: options.headerCloseButton ?? false,
+    missedCloseMessage: options.missedCloseMessage ?? false,
+    closeChatOnAppLink: options.closeChatOnAppLink ?? false,
     // Sent only when given, so the SDK build keeps its own default.
     ...(options.hideHeaderMenu === undefined ? {} : { hideHeaderMenu: options.hideHeaderMenu }),
     ...(options.closeWindowOnChatClose === undefined ? {} : { closeWindowOnChatClose: options.closeWindowOnChatClose }),

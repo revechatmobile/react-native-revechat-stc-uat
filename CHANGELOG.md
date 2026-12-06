@@ -1,3 +1,12 @@
+## Unreleased
+
+* Android SDK `3.4.12_stc`.
+* The chatbot's welcome is no longer shown twice.
+* `missedCloseMessage` option for `startChat` (off by default): a **Chat closed** line when the chat ended while the
+  app was offline, in the background or closed.
+* `closeChatOnAppLink` option for `startChat` (Android, off by default): a link in the chat that opens your own app
+  closes the chat screen, so the screen your app opens for the link is shown instead of staying under the chat.
+
 ## 0.1.4
 
 * Android SDK `3.4.11_stc` and iOS SDK `3.1.3-stc`.

@@ -401,6 +401,11 @@ RCT_EXPORT_METHOD(startChat:(NSDictionary *)options
   if ([ReveChatManager respondsToSelector:headerClose]) {
     ((void (*)(Class, SEL, BOOL))objc_msgSend)([ReveChatManager class], headerClose, [options[@"headerCloseButton"] boolValue]);
   }
+  // "Chat closed" line when the chat ended while the SDK was not connected; older SDK versions do not have it.
+  SEL missedClose = NSSelectorFromString(@"setMissedCloseMessageEnabled:");
+  if ([ReveChatManager respondsToSelector:missedClose]) {
+    ((void (*)(Class, SEL, BOOL))objc_msgSend)([ReveChatManager class], missedClose, [options[@"missedCloseMessage"] boolValue]);
+  }
   // Left out, each stays at the SDK build's default; older SDK versions do not have these.
   SEL resetWindowOptions = NSSelectorFromString(@"resetChatWindowOptions");
   if ([ReveChatManager respondsToSelector:resetWindowOptions]) {

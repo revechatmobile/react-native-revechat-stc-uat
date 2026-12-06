@@ -82,6 +82,20 @@ class ReveChatModule(context: ReactApplicationContext) : ReactContextBaseJavaMod
         arrayOf(Boolean::class.javaPrimitiveType!!),
         options.hasKey("headerCloseButton") && !options.isNull("headerCloseButton") && options.getBoolean("headerCloseButton"),
       )
+      // A "Chat closed" line when the chat ended while the SDK was not connected. Needs an SDK with
+      // setMissedCloseMessageEnabled (an older one ignores it).
+      callSdk(
+        "setMissedCloseMessageEnabled",
+        arrayOf(Boolean::class.javaPrimitiveType!!),
+        options.hasKey("missedCloseMessage") && !options.isNull("missedCloseMessage") && options.getBoolean("missedCloseMessage"),
+      )
+      // Close the chat window when a tapped link opens this app. Needs an SDK with setCloseChatOnAppLink (3.4.12_stc or
+      // later; an older one ignores it).
+      callSdk(
+        "setCloseChatOnAppLink",
+        arrayOf(Boolean::class.javaPrimitiveType!!),
+        options.hasKey("closeChatOnAppLink") && !options.isNull("closeChatOnAppLink") && options.getBoolean("closeChatOnAppLink"),
+      )
       applyChatWindowOptions(options)
       registerEvents()
       ReveChat.setVisitorInfo(
