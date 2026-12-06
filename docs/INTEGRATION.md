@@ -15,7 +15,7 @@ Works with React Native 0.73 or later, New Architecture and Hermes included. Not
 ## Step 1. Install
 
 ```sh
-npm install git+ssh://git@github.com/revechatmobile/react-native-revechat-stc-uat.git#v0.1.4
+npm install git+ssh://git@github.com/revechatmobile/react-native-revechat-stc-uat.git#v0.1.5
 ```
 
 Autolinking does the rest. There is nothing to add to `MainApplication` or `AppDelegate`.
