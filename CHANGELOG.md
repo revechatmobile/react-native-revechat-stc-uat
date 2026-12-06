@@ -1,7 +1,9 @@
-## Unreleased
+## 0.1.5
 
-* Android SDK `3.4.12_stc`.
-* The chatbot's welcome is no longer shown twice.
+* Android SDK `3.4.12_stc` and iOS SDK `3.1.4-stc`.
+* iOS: change the `ReveChatSDK` line in `ios/Podfile` to
+  `pod 'ReveChatSDK', :podspec => 'https://static.revechat.com/sdk/ios/3.1.4-stc/ReveChatSDK.podspec.json'`.
+* Fixed: the chatbot's welcome message could appear twice in the app's chat. It now appears once (Android and iOS).
 * `missedCloseMessage` option for `startChat` (off by default): a **Chat closed** line when the chat ended while the
   app was offline, in the background or closed.
 * `closeChatOnAppLink` option for `startChat` (Android, off by default): a link in the chat that opens your own app

@@ -11,28 +11,41 @@ or add any native files.
 ## Install
 
 ```sh
-npm install git+ssh://git@github.com/revechatmobile/react-native-revechat-stc-uat.git#v0.1.4
+npm install git+ssh://git@github.com/revechatmobile/react-native-revechat-stc-uat.git#v0.1.5
 ```
 
 Rebuild the app afterwards. A JavaScript reload is not enough, because native code was added.
 
+### Upgrading from 0.1.4
+
+1. Install `#v0.1.5` as above.
+2. **Android:** the wrapper now uses SDK `3.4.12_stc`. If your `android/gradle.properties` sets `ReveChat_sdkVersion`,
+   change it to `3.4.12_stc` (or remove the line).
+3. **iOS:** change the `ReveChatSDK` line in `ios/Podfile` to
+   `pod 'ReveChatSDK', :podspec => 'https://static.revechat.com/sdk/ios/3.1.4-stc/ReveChatSDK.podspec.json'`, run
+   `pod install`, then *Clean Build Folder* in Xcode.
+4. Rebuild the app.
+5. **Fixed:** the chatbot's welcome message no longer appears twice in the chat. No code changes are needed.
+6. **New, optional:** `missedCloseMessage: true` and `closeChatOnAppLink: true` (Android) in `startChat`. See
+   [docs/INTEGRATION.md](docs/INTEGRATION.md#chat-closed-while-offline-and-links-into-your-app).
+
 ### Upgrading from 0.1.3
 
-1. Install `#v0.1.4` as above.
-2. **Android:** the wrapper now uses SDK `3.4.11_stc`. If your `android/gradle.properties` sets `ReveChat_sdkVersion`,
-   change it to `3.4.11_stc` (or remove the line).
+1. Install `#v0.1.5` as above.
+2. **Android:** the wrapper now uses SDK `3.4.12_stc`. If your `android/gradle.properties` sets `ReveChat_sdkVersion`,
+   change it to `3.4.12_stc` (or remove the line).
 3. **iOS:** change the `ReveChatSDK` line in `ios/Podfile` to
-   `pod 'ReveChatSDK', :podspec => 'https://static.revechat.com/sdk/ios/3.1.3-stc/ReveChatSDK.podspec.json'`, run
+   `pod 'ReveChatSDK', :podspec => 'https://static.revechat.com/sdk/ios/3.1.4-stc/ReveChatSDK.podspec.json'`, run
    `pod install`, then *Clean Build Folder* in Xcode.
 4. Rebuild the app. No code changes are needed; see [CHANGELOG.md](CHANGELOG.md) for what changed.
 
 ### Upgrading from 0.1.2
 
-1. Install `#v0.1.4` as above.
-2. **Android:** the wrapper now uses SDK `3.4.11_stc`. If your `android/gradle.properties` sets `ReveChat_sdkVersion`,
-   change it to `3.4.11_stc` (or remove the line).
+1. Install `#v0.1.5` as above.
+2. **Android:** the wrapper now uses SDK `3.4.12_stc`. If your `android/gradle.properties` sets `ReveChat_sdkVersion`,
+   change it to `3.4.12_stc` (or remove the line).
 3. **iOS:** change the `ReveChatSDK` line in `ios/Podfile` to
-   `pod 'ReveChatSDK', :podspec => 'https://static.revechat.com/sdk/ios/3.1.3-stc/ReveChatSDK.podspec.json'`, run
+   `pod 'ReveChatSDK', :podspec => 'https://static.revechat.com/sdk/ios/3.1.4-stc/ReveChatSDK.podspec.json'`, run
    `pod install`, then *Clean Build Folder* in Xcode.
 4. Rebuild the app.
 5. **Chatbot login (new):** copy the token from your bot's **webhook settings** on the ReveChat dashboard, pass it to
@@ -286,6 +299,17 @@ Pass the options on every `startChat` call where you want them off: a call witho
 
 Both options need an SDK build that includes them; older builds ignore them.
 
+**`missedCloseMessage`** and **`closeChatOnAppLink`** (both off by default)
+
+- `missedCloseMessage: true`: a **Chat closed** line when the chat ended while the app was offline, in the background
+  or closed. Without it only **Start Chat Again** is shown, as on the website.
+- `closeChatOnAppLink: true` (Android): a link in the chat that opens your own app closes the chat screen, so your
+  app's screen for the link is shown instead of staying under the chat. The conversation goes on.
+
+```ts
+await startChat({ accountId, missedCloseMessage: true, closeChatOnAppLink: true });
+```
+
 ### API
 
 | Function | Platform | Description |
@@ -409,17 +433,17 @@ find `revechatsdk`.
 To use another SDK version, set it in `android/gradle.properties`:
 
 ```properties
-ReveChat_sdkVersion=3.4.11_stc
+ReveChat_sdkVersion=3.4.12_stc
 ```
 
 ## iOS setup
 
-The wrapper's podspec depends on the `ReveChatSDK` pod. The default is **`3.1.3-stc`**, the STC build of
-ReveChatSDK 3.1.3. Add **one line** to your app target in
+The wrapper's podspec depends on the `ReveChatSDK` pod. The default is **`3.1.4-stc`**, the STC build of
+ReveChatSDK 3.1.4. Add **one line** to your app target in
 `ios/Podfile`, inside `target '<YourApp>' do`:
 
 ```ruby
-pod 'ReveChatSDK', :podspec => 'https://static.revechat.com/sdk/ios/3.1.3-stc/ReveChatSDK.podspec.json'
+pod 'ReveChatSDK', :podspec => 'https://static.revechat.com/sdk/ios/3.1.4-stc/ReveChatSDK.podspec.json'
 ```
 
 It connects to STC production (`chatbot.stc.com.kw`) by default and to UAT (`chatbot-uat.stc.com.kw`) after
@@ -431,8 +455,8 @@ It connects to STC production (`chatbot.stc.com.kw`) by default and to UAT (`cha
 cd ios && pod install
 ```
 
-**Coming from `3.1.0-stc-uat`, `3.1.1-stc` or `3.1.2-stc`?** Update the wrapper, add or update the `pod 'ReveChatSDK', :podspec => ...` line above, run
-`pod install`, then *Clean Build Folder* in Xcode and rebuild. `Podfile.lock` then shows `ReveChatSDK (3.1.3-stc)`. If
+**Coming from `3.1.0-stc-uat`, `3.1.1-stc`, `3.1.2-stc` or `3.1.3-stc`?** Update the wrapper, add or update the `pod 'ReveChatSDK', :podspec => ...` line above, run
+`pod install`, then *Clean Build Folder* in Xcode and rebuild. `Podfile.lock` then shows `ReveChatSDK (3.1.4-stc)`. If
 ReveChat tells you the SDK behind a version was replaced, clear CocoaPods' cached copy and install again:
 
 ```sh
@@ -594,7 +618,7 @@ useEffect(
 | `Manifest merger failed ... usesCleartextTraffic` | Add `tools:replace="android:usesCleartextTraffic"` to `<application>` (see above). |
 | `react-native-revechat: the native module 'ReveChat' was not found` | Rebuild the app (and run `pod install` on iOS). Expo Go is not supported; use a development build. |
 | iOS: crash at launch, `Symbol not found: __ZN8facebook6hermes3cdp11CDPDebugAPI...` (in `React.framework`, expected in `hermesvm.framework`) | A Release Hermes is left in `ios/Pods/hermes-engine` from an earlier Release build while you build Debug. Not ReveChat-specific. `rm -rf ios/Pods/hermes-engine && pod install`. |
-| iOS `pod install`: `Unable to find a specification for ReveChatSDK (= 3.1.3-stc)` | Add the `pod 'ReveChatSDK', :podspec => 'https://static.revechat.com/sdk/ios/3.1.3-stc/ReveChatSDK.podspec.json'` line to your app target (see [iOS setup](#ios-setup)). |
+| iOS `pod install`: `Unable to find a specification for ReveChatSDK (= 3.1.4-stc)` | Add the `pod 'ReveChatSDK', :podspec => 'https://static.revechat.com/sdk/ios/3.1.4-stc/ReveChatSDK.podspec.json'` line to your app target (see [iOS setup](#ios-setup)). |
 | iOS: the app is aborted at launch or when the SDK touches the microphone | Add the `Info.plist` usage descriptions above. |
 | iOS build: `IPHONEOS_DEPLOYMENT_TARGET is set to 13.4, but the range of supported deployment target versions is 15.0 to ...` | Xcode 27. Add the `post_install` loop (see iOS setup). |
 | iOS device: the app does not start, `UIScene life cycle is required for apps built with this SDK` | Xcode 27. Adopt the scene life cycle (see iOS setup). |
