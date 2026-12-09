@@ -16,6 +16,7 @@ type KeptWhenLeftOut =
   | 'closeWindowOnChatClose'
   | 'subscriberNumber'
   | 'botWebhookToken'
+  | 'botWebhookExtraData'
   | 'isLoggedIn'
   | 'appBundleId';
 
@@ -40,6 +41,12 @@ export type StartChatOptions = {
    * clear it (then nothing is called). STC build only; other builds ignore it.
    */
   botWebhookToken?: string;
+  /**
+   * Extra fields for the bot's login webhook, the same as `setBotWebhookExtraData`: sent in `data` with the next
+   * webhook call while the customer is logged in; passing them makes no call. Left out, the current ones stay; `{}` or
+   * `null` clears them.
+   */
+  botWebhookExtraData?: Record<string, string> | null;
   /**
    * Whether the customer is logged in to your app, for the bot's login webhook. Left out, the current state stays;
    * prefer `setLoggedIn()` at your app's login and logout.
@@ -115,6 +122,7 @@ type ReveChatNative = {
   clearAccountData(accountId: string): Promise<void>;
   logout(): Promise<void>;
   setLoggedIn(loggedIn: boolean, details: LoginDetails | null): Promise<void>;
+  setBotWebhookExtraData(extraData: Record<string, string> | null): Promise<void>;
   getUnreadCount(): Promise<number>;
   getChatState(): Promise<ChatState>;
   setEnvironment(environment: ReveChatEnvironment): Promise<void>;
@@ -159,6 +167,9 @@ export async function startChat(options: StartChatOptions): Promise<void> {
     // Sent only when given: left out, the SDK keeps the current value ('' clears it).
     ...(options.subscriberNumber === undefined ? {} : { subscriberNumber: options.subscriberNumber.trim() }),
     ...(options.botWebhookToken === undefined ? {} : { botWebhookToken: options.botWebhookToken.trim() }),
+    ...(options.botWebhookExtraData === undefined
+      ? {}
+      : { botWebhookExtraData: webhookExtraData(options.botWebhookExtraData) ?? {} }),
     ...(options.isLoggedIn === undefined ? {} : { isLoggedIn: options.isLoggedIn }),
     ...(options.appBundleId === undefined ? {} : { appBundleId: options.appBundleId.trim() }),
     headerCloseButton: options.headerCloseButton ?? false,
@@ -225,7 +236,23 @@ export type LoginDetails = {
   name?: string;
   phone?: string;
   subscriberNumber?: string;
+  /** Extra fields for the login webhook; see `setBotWebhookExtraData`. Left out, the current ones stay. */
+  extraData?: Record<string, string>;
 };
+
+/** Only the string values, as the SDK sends strings; null for no fields. */
+function webhookExtraData(extraData: Record<string, string> | null | undefined): Record<string, string> | null {
+  if (extraData == null) {
+    return null;
+  }
+  const fields: Record<string, string> = {};
+  for (const [key, value] of Object.entries(extraData)) {
+    if (typeof value === 'string') {
+      fields[key] = value;
+    }
+  }
+  return fields;
+}
 
 /**
  * Call when the customer logs in to or out of your app, and with `true` again when the app starts with a customer
@@ -234,14 +261,33 @@ export type LoginDetails = {
  * Nothing is sent again while the server already has the same state; a logout is sent only when the bot was told the
  * customer is logged in.
  * `details` (login only): the name and phone left out use the visitor details from `startChat`, `subscriberNumber`
- * left out keeps the current one. A logout clears the subscriber number; the visitor and chat history stay (call
- * `logout()` to remove them).
+ * and `extraData` left out keep the current ones. A logout clears the subscriber number and the extra fields; the
+ * visitor and chat history stay (call `logout()` to remove them).
  */
 export async function setLoggedIn(loggedIn: boolean, details?: LoginDetails): Promise<void> {
   if (!isSupported) {
     return;
   }
+  if (details?.extraData !== undefined) {
+    const { extraData, ...rest } = details;
+    return native().setLoggedIn(loggedIn, { ...rest, extraData: webhookExtraData(extraData) ?? {} });
+  }
   return native().setLoggedIn(loggedIn, details ?? null);
+}
+
+/**
+ * Extra fields for the chatbot's login webhook (STC), sent in `data` next to `isLoggedIn`, `name`, `phone` and
+ * `subscriberNumber` while the customer is logged in. Keys named like those four, empty keys and values that are not
+ * strings are left out. Setting them makes no webhook call: they go with the next call the SDK makes (the bot asks for
+ * the login, or `setLoggedIn` while a bot conversation is open). `null` or `{}` clears them; `setLoggedIn(false)` and
+ * `logout()` clear them too. Needs an SDK build that has them (Android `setBotWebhookExtraData`, iOS
+ * `botWebhookExtraData`); older builds ignore them.
+ */
+export async function setBotWebhookExtraData(extraData: Record<string, string> | null): Promise<void> {
+  if (!isSupported) {
+    return;
+  }
+  return native().setBotWebhookExtraData(webhookExtraData(extraData));
 }
 
 /**
@@ -317,6 +363,7 @@ const ReveChat = {
   getUnreadCount,
   getChatState,
   setLoggedIn,
+  setBotWebhookExtraData,
 };
 export default ReveChat;
 

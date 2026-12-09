@@ -11,18 +11,32 @@ or add any native files.
 ## Install
 
 ```sh
-npm install git+ssh://git@github.com/revechatmobile/react-native-revechat-stc-uat.git#v0.1.5
+npm install git+ssh://git@github.com/revechatmobile/react-native-revechat-stc-uat.git#v0.1.6
 ```
 
 Rebuild the app afterwards. A JavaScript reload is not enough, because native code was added.
 
+### Upgrading from 0.1.5
+
+1. Install `#v0.1.6` as above.
+2. **Android:** the wrapper now uses SDK `3.4.13_stc`. If your `android/gradle.properties` sets `ReveChat_sdkVersion`,
+   change it to `3.4.13_stc` (or remove the line).
+3. **iOS:** change the `ReveChatSDK` line in `ios/Podfile` to
+   `pod 'ReveChatSDK', :podspec => 'https://static.revechat.com/sdk/ios/3.1.5-stc/ReveChatSDK.podspec.json'`, run
+   `pod install`, then *Clean Build Folder* in Xcode.
+4. Rebuild the app.
+5. **Chatbot language:** the chatbot now answers in the chat's language (Arabic or English), as on the website. No code
+   changes are needed; it uses the `language` you already pass to `startChat`.
+6. **New, optional:** extra fields for the chatbot login webhook, for example the customer's `authCode`:
+   `setLoggedIn(true, { ..., extraData: { authCode } })`. See [Logged-in customer](#logged-in-customer-chatbot-login).
+
 ### Upgrading from 0.1.4
 
-1. Install `#v0.1.5` as above.
-2. **Android:** the wrapper now uses SDK `3.4.12_stc`. If your `android/gradle.properties` sets `ReveChat_sdkVersion`,
-   change it to `3.4.12_stc` (or remove the line).
+1. Install `#v0.1.6` as above.
+2. **Android:** the wrapper now uses SDK `3.4.13_stc`. If your `android/gradle.properties` sets `ReveChat_sdkVersion`,
+   change it to `3.4.13_stc` (or remove the line).
 3. **iOS:** change the `ReveChatSDK` line in `ios/Podfile` to
-   `pod 'ReveChatSDK', :podspec => 'https://static.revechat.com/sdk/ios/3.1.4-stc/ReveChatSDK.podspec.json'`, run
+   `pod 'ReveChatSDK', :podspec => 'https://static.revechat.com/sdk/ios/3.1.5-stc/ReveChatSDK.podspec.json'`, run
    `pod install`, then *Clean Build Folder* in Xcode.
 4. Rebuild the app.
 5. **Fixed:** the chatbot's welcome message no longer appears twice in the chat. No code changes are needed.
@@ -31,21 +45,21 @@ Rebuild the app afterwards. A JavaScript reload is not enough, because native co
 
 ### Upgrading from 0.1.3
 
-1. Install `#v0.1.5` as above.
-2. **Android:** the wrapper now uses SDK `3.4.12_stc`. If your `android/gradle.properties` sets `ReveChat_sdkVersion`,
-   change it to `3.4.12_stc` (or remove the line).
+1. Install `#v0.1.6` as above.
+2. **Android:** the wrapper now uses SDK `3.4.13_stc`. If your `android/gradle.properties` sets `ReveChat_sdkVersion`,
+   change it to `3.4.13_stc` (or remove the line).
 3. **iOS:** change the `ReveChatSDK` line in `ios/Podfile` to
-   `pod 'ReveChatSDK', :podspec => 'https://static.revechat.com/sdk/ios/3.1.4-stc/ReveChatSDK.podspec.json'`, run
+   `pod 'ReveChatSDK', :podspec => 'https://static.revechat.com/sdk/ios/3.1.5-stc/ReveChatSDK.podspec.json'`, run
    `pod install`, then *Clean Build Folder* in Xcode.
 4. Rebuild the app. No code changes are needed; see [CHANGELOG.md](CHANGELOG.md) for what changed.
 
 ### Upgrading from 0.1.2
 
-1. Install `#v0.1.5` as above.
-2. **Android:** the wrapper now uses SDK `3.4.12_stc`. If your `android/gradle.properties` sets `ReveChat_sdkVersion`,
-   change it to `3.4.12_stc` (or remove the line).
+1. Install `#v0.1.6` as above.
+2. **Android:** the wrapper now uses SDK `3.4.13_stc`. If your `android/gradle.properties` sets `ReveChat_sdkVersion`,
+   change it to `3.4.13_stc` (or remove the line).
 3. **iOS:** change the `ReveChatSDK` line in `ios/Podfile` to
-   `pod 'ReveChatSDK', :podspec => 'https://static.revechat.com/sdk/ios/3.1.4-stc/ReveChatSDK.podspec.json'`, run
+   `pod 'ReveChatSDK', :podspec => 'https://static.revechat.com/sdk/ios/3.1.5-stc/ReveChatSDK.podspec.json'`, run
    `pod install`, then *Clean Build Folder* in Xcode.
 4. Rebuild the app.
 5. **Chatbot login (new):** copy the token from your bot's **webhook settings** on the ReveChat dashboard, pass it to
@@ -83,6 +97,10 @@ This is the supported way to show the chat in Arabic. On iOS, frameworks follow 
 SDK would stay English under an Arabic device unless your app also declares `ar` in `CFBundleLocalizations`; with
 `language` set you do not need that. Needs an SDK version that has the option (Android SDK 3.4.5 or later, iOS SDK 3.1 or
 later); older SDKs ignore it.
+
+The chatbot gets the same language, as the website's chat sends it: `"ar"` when the chat is in Arabic, otherwise
+`"en"`, so its welcome and menus match the chat screens. Without `language` it follows the device: Arabic on an Arabic
+device, otherwise English.
 
 ### Chat background (light / dark)
 The host app chooses the background of the chat screens. Only the neutral background and the dark text on it change;
@@ -220,7 +238,13 @@ import { logout, setLoggedIn, startChat } from 'react-native-revechat';
 await startChat({ accountId: ACCOUNT_ID, botWebhookToken: WEBHOOK_TOKEN, name, phone });
 
 // 2. The customer logs in, and again each time the app starts with a customer already logged in.
-await setLoggedIn(true, { name: customer.name, phone: customer.phone, subscriberNumber: customer.subscriberNumber });
+//    extraData is optional: your own fields for the webhook, such as the customer's authCode.
+await setLoggedIn(true, {
+  name: customer.name,
+  phone: customer.phone,
+  subscriberNumber: customer.subscriberNumber,
+  extraData: { authCode: customer.authCode },
+});
 
 // 3. The customer logs out.
 await setLoggedIn(false);
@@ -233,6 +257,12 @@ reaches the bot when the bot asks for it at the start of the conversation, so th
 sends its welcome again for every login call it accepts), and does not send the same state twice for the same bot
 conversation. Details and the request it sends:
 [docs/INTEGRATION.md](docs/INTEGRATION.md#logged-in-customer-chatbot-login).
+
+**Extra fields (`extraData`)** are sent as strings inside the webhook's `data`, next to `isLoggedIn`, `name`, `phone`
+and `subscriberNumber`, while the customer is logged in. They go with the next webhook call, so pass them with the login.
+The SDK writes only their names to its log, never their values. `setLoggedIn(false)` and `logout()` clear them; after an
+app restart, pass them again with the login. They can also be passed as `botWebhookExtraData` in `startChat` or with
+`setBotWebhookExtraData({ ... })`.
 
 ### Chat state
 
@@ -322,14 +352,15 @@ await startChat({ accountId, missedCloseMessage: true, closeChatOnAppLink: true 
 | `addChatListener(event, listener)` | Android, iOS | Listens to `'botStart'`, `'webHook'`, `'botFinished'`, `'chatOpened'`, `'chatClosed'`, `'unreadCount'` or `'chatState'`, and on iOS `'notificationTap'` (see [Opening the chat from a tap](#opening-the-chat-from-a-tap)). Returns a function that removes the listener. |
 | `getUnreadCount()` | Android, iOS | Messages that arrived while the chat screen was closed (for a badge). Details in [docs/logout-and-bot-callbacks.md](docs/logout-and-bot-callbacks.md). |
 | `getChatState()` | Android, iOS | `'active'` while a chat runs, otherwise `'inactive'`, to show your own chat button only during a chat; `addChatListener('chatState', ...)` reports changes. See [docs/INTEGRATION.md](docs/INTEGRATION.md#show-your-chat-button-only-while-a-chat-runs). |
-| `setLoggedIn(loggedIn, { name?, phone?, subscriberNumber? })` | Android, iOS | Tells the chatbot that the customer logged in to or out of your app. See [Logged-in customer](#logged-in-customer-chatbot-login). |
+| `setLoggedIn(loggedIn, { name?, phone?, subscriberNumber?, extraData? })` | Android, iOS | Tells the chatbot that the customer logged in to or out of your app. See [Logged-in customer](#logged-in-customer-chatbot-login). |
 | `logout()` | Android, iOS | Closes the chat and clears the local chat history, visitor id and saved visitor details, so the next `startChat` creates a new visitor. Call it when your app's user logs out. |
 | `clearAccountData(accountId)` | Android, iOS | Deletes the chat history and visitor identity stored for one account. `startChat` with another `accountId` switches to that account's own data automatically. Android SDK 3.4.6 or later, iOS `3.1.1-stc`. |
 | `setServiceNotification({ title, content })` | Android | Text of the notification shown while the chat service runs. No-op on iOS. |
 
 Also available with these SDK versions:
 
-- `startChat({ ..., botWebhookToken, isLoggedIn })`: see [Logged-in customer](#logged-in-customer-chatbot-login).
+- `startChat({ ..., botWebhookToken, botWebhookExtraData, isLoggedIn })`, `setBotWebhookExtraData(fields)`: see
+  [Logged-in customer](#logged-in-customer-chatbot-login).
 - `startChat({ ..., appBundleId })`: the app id the chat server sees as `app_bundle_name` (your package name or bundle
   identifier by default). Kept until you pass another one; `''` goes back to the app's own id.
 - `startChat({ ..., headerCloseButton: true })`: a close (X) button in the chat header. It asks for confirmation and
@@ -433,17 +464,17 @@ find `revechatsdk`.
 To use another SDK version, set it in `android/gradle.properties`:
 
 ```properties
-ReveChat_sdkVersion=3.4.12_stc
+ReveChat_sdkVersion=3.4.13_stc
 ```
 
 ## iOS setup
 
-The wrapper's podspec depends on the `ReveChatSDK` pod. The default is **`3.1.4-stc`**, the STC build of
+The wrapper's podspec depends on the `ReveChatSDK` pod. The default is **`3.1.5-stc`**, the STC build of
 ReveChatSDK 3.1.4. Add **one line** to your app target in
 `ios/Podfile`, inside `target '<YourApp>' do`:
 
 ```ruby
-pod 'ReveChatSDK', :podspec => 'https://static.revechat.com/sdk/ios/3.1.4-stc/ReveChatSDK.podspec.json'
+pod 'ReveChatSDK', :podspec => 'https://static.revechat.com/sdk/ios/3.1.5-stc/ReveChatSDK.podspec.json'
 ```
 
 It connects to STC production (`chatbot.stc.com.kw`) by default and to UAT (`chatbot-uat.stc.com.kw`) after
@@ -456,7 +487,7 @@ cd ios && pod install
 ```
 
 **Coming from `3.1.0-stc-uat`, `3.1.1-stc`, `3.1.2-stc` or `3.1.3-stc`?** Update the wrapper, add or update the `pod 'ReveChatSDK', :podspec => ...` line above, run
-`pod install`, then *Clean Build Folder* in Xcode and rebuild. `Podfile.lock` then shows `ReveChatSDK (3.1.4-stc)`. If
+`pod install`, then *Clean Build Folder* in Xcode and rebuild. `Podfile.lock` then shows `ReveChatSDK (3.1.5-stc)`. If
 ReveChat tells you the SDK behind a version was replaced, clear CocoaPods' cached copy and install again:
 
 ```sh
@@ -618,7 +649,7 @@ useEffect(
 | `Manifest merger failed ... usesCleartextTraffic` | Add `tools:replace="android:usesCleartextTraffic"` to `<application>` (see above). |
 | `react-native-revechat: the native module 'ReveChat' was not found` | Rebuild the app (and run `pod install` on iOS). Expo Go is not supported; use a development build. |
 | iOS: crash at launch, `Symbol not found: __ZN8facebook6hermes3cdp11CDPDebugAPI...` (in `React.framework`, expected in `hermesvm.framework`) | A Release Hermes is left in `ios/Pods/hermes-engine` from an earlier Release build while you build Debug. Not ReveChat-specific. `rm -rf ios/Pods/hermes-engine && pod install`. |
-| iOS `pod install`: `Unable to find a specification for ReveChatSDK (= 3.1.4-stc)` | Add the `pod 'ReveChatSDK', :podspec => 'https://static.revechat.com/sdk/ios/3.1.4-stc/ReveChatSDK.podspec.json'` line to your app target (see [iOS setup](#ios-setup)). |
+| iOS `pod install`: `Unable to find a specification for ReveChatSDK (= 3.1.5-stc)` | Add the `pod 'ReveChatSDK', :podspec => 'https://static.revechat.com/sdk/ios/3.1.5-stc/ReveChatSDK.podspec.json'` line to your app target (see [iOS setup](#ios-setup)). |
 | iOS: the app is aborted at launch or when the SDK touches the microphone | Add the `Info.plist` usage descriptions above. |
 | iOS build: `IPHONEOS_DEPLOYMENT_TARGET is set to 13.4, but the range of supported deployment target versions is 15.0 to ...` | Xcode 27. Add the `post_install` loop (see iOS setup). |
 | iOS device: the app does not start, `UIScene life cycle is required for apps built with this SDK` | Xcode 27. Adopt the scene life cycle (see iOS setup). |

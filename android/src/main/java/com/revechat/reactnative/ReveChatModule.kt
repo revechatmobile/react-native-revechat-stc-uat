@@ -67,6 +67,10 @@ class ReveChatModule(context: ReactApplicationContext) : ReactContextBaseJavaMod
       if (options.hasKey("botWebhookToken")) {
         callSdk("setBotWebhookToken", arrayOf(String::class.java), options.optString("botWebhookToken"))
       }
+      // Extra webhook fields, before isLoggedIn so a call it makes carries them. Left out, the current ones stay.
+      if (options.hasKey("botWebhookExtraData")) {
+        applyBotWebhookExtraData(if (options.isNull("botWebhookExtraData")) null else options.getMap("botWebhookExtraData"))
+      }
       // isLoggedIn only when passed: an app that reports login with setLoggedIn() keeps that state.
       if (options.hasKey("isLoggedIn") && !options.isNull("isLoggedIn")) {
         callSdk("setVisitorLoggedIn", arrayOf(Boolean::class.javaPrimitiveType!!), options.getBoolean("isLoggedIn"))
@@ -352,6 +356,10 @@ class ReveChatModule(context: ReactApplicationContext) : ReactContextBaseJavaMod
   fun setLoggedIn(loggedIn: Boolean, details: ReadableMap?, promise: Promise) {
     try {
       fun detail(key: String): String? = details?.optString(key)?.trim()?.ifEmpty { null }
+      // Extra webhook fields first, so a call the login makes carries them. Left out, the current ones stay.
+      if (loggedIn && details != null && details.hasKey("extraData")) {
+        applyBotWebhookExtraData(if (details.isNull("extraData")) null else details.getMap("extraData"))
+      }
       try {
         if (loggedIn) {
           ReveChat::class.java
@@ -369,6 +377,31 @@ class ReveChatModule(context: ReactApplicationContext) : ReactContextBaseJavaMod
     } catch (e: Exception) {
       promise.reject("E_LOGIN", e.message, e)
     }
+  }
+
+  /** Extra fields for the bot's login webhook: ReveChat.setBotWebhookExtraData; an older SDK ignores them. */
+  @ReactMethod
+  fun setBotWebhookExtraData(extraData: ReadableMap?, promise: Promise) {
+    try {
+      applyBotWebhookExtraData(extraData)
+      promise.resolve(null)
+    } catch (e: Exception) {
+      promise.reject("E_LOGIN", e.message, e)
+    }
+  }
+
+  private fun applyBotWebhookExtraData(extraData: ReadableMap?) {
+    val fields = HashMap<String, String>()
+    if (extraData != null) {
+      val keys = extraData.keySetIterator()
+      while (keys.hasNextKey()) {
+        val key = keys.nextKey()
+        if (extraData.getType(key) == com.facebook.react.bridge.ReadableType.String) {
+          extraData.getString(key)?.let { fields[key] = it }
+        }
+      }
+    }
+    callSdk("setBotWebhookExtraData", arrayOf(Map::class.java), fields)
   }
 
   /** 'active' while a chat runs, otherwise 'inactive' (also on an SDK without the chat state). */

@@ -1,3 +1,14 @@
+## 0.1.6
+
+* Android SDK `3.4.13_stc` and iOS SDK `3.1.5-stc`.
+* iOS: change the `ReveChatSDK` line in `ios/Podfile` to
+  `pod 'ReveChatSDK', :podspec => 'https://static.revechat.com/sdk/ios/3.1.5-stc/ReveChatSDK.podspec.json'`.
+* The chatbot answers in the chat's language (Arabic or English), as on the website. It uses the `language` you
+  already pass to `startChat`; no code changes are needed.
+* Extra fields for the chatbot login webhook (optional), for example the customer's `authCode`:
+  `setLoggedIn(true, { ..., extraData: { authCode } })`, `botWebhookExtraData` in `startChat`, or
+  `setBotWebhookExtraData()`. They are sent inside `data` while the customer is logged in; logging out clears them.
+
 ## 0.1.5
 
 * Android SDK `3.4.12_stc` and iOS SDK `3.1.4-stc`.

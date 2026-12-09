@@ -7,7 +7,8 @@ Covers the Android SDK, the iOS SDK and the React Native wrapper.
 - [2. Bot callbacks](#2-bot-callbacks)
 - [3. Chat screen events](#3-chat-screen-events-opened-closed-unread-count-chat-state)
 - [4. Telling the bot who the customer is](#4-telling-the-bot-who-the-customer-is)
-- [5. Notes](#5-notes)
+- [5. The bot's language](#5-the-bots-language)
+- [6. Notes](#6-notes)
 
 ---
 
@@ -496,9 +497,70 @@ Nothing is called without a token. The webhook event still reaches the app. Logo
 without a call, as the next chat is a new visitor; it keeps the token and the app id. On Android, call
 `ReveChat.logout(context)` so that the chat data is also cleared before the chat was opened since the app started.
 
+#### Extra fields
+
+The app can add its own fields to `data`, next to the four above, for example the customer's `authCode`. They are optional:
+without them the webhook is the same as before.
+
+| | Set the extra fields |
+|---|---|
+| Android | `ReveChat.setBotWebhookExtraData(map)` (a `Map<String, String>`) |
+| iOS | `ReveChatManager.sharedManager.botWebhookExtraData = @{ ... }` (an `NSDictionary<NSString *, NSString *>`) |
+| React Native | `setLoggedIn(true, { ..., extraData })`, `startChat({ ..., botWebhookExtraData })` or `setBotWebhookExtraData(...)` |
+
+```java
+Map<String, String> extra = new HashMap<>();
+extra.put("authCode", authCode);
+ReveChat.setBotWebhookExtraData(extra);
+ReveChat.onAppLogin(name, phone, subscriberNumber);
+```
+
+```objc
+[ReveChatManager sharedManager].botWebhookExtraData = @{ @"authCode" : authCode };
+[[ReveChatManager sharedManager] onAppLoginWithName:name phone:phone subscriberNumber:subscriberNumber];
+```
+
+```ts
+await setLoggedIn(true, { name, phone, subscriberNumber, extraData: { authCode } });
+```
+
+```json
+"data": { "isLoggedIn": true, "name": "...", "phone": "...", "subscriberNumber": "...", "authCode": "..." }
+```
+
+- They are sent only while the customer is logged in, with the next call the SDK makes (it does not make a call of its
+  own when they are set). Set them before or together with the login.
+- Keys named `isLoggedIn`, `name`, `phone` or `subscriberNumber`, empty keys and values that are not text are left
+  out: the standard fields are never replaced.
+- Logging out (`onAppLogout`, `setLoggedIn(false)`) and `logout()` clear them. Passing `null` (an empty object in
+  React Native) clears them too.
+- The SDK writes only the field names to its log, never their values.
+- They are kept in memory only: set them again when the app starts with a customer already logged in.
+
 ---
 
-## 5. Notes
+## 5. The bot's language
+
+The bot answers in the language of the chat, as on the website: the web chat tells the bot the page's language, and the
+SDK does the same. When the chat connects, the SDK sends the visitor attribute `language` to the chat server, `"ar"`
+when the chat screens are in Arabic and `"en"` otherwise. The bot then sends its welcome and its menus in that language.
+
+Set the chat language as before; nothing else is needed:
+
+| | Chat language |
+|---|---|
+| Android | `ReveChat.setLanguage("ar")` |
+| iOS | `ReveChatManager.sharedManager.language = @"ar"` |
+| React Native | `startChat({ ..., language: 'ar' })` |
+
+- Without a language the chat follows the device language: an Arabic device gets `"ar"`, any other `"en"`.
+- The language is sent on every connection, before the bot starts, so a new bot conversation starts in that language.
+- Changing the language while the chat is connected sends the new one at once. A bot conversation already open may
+  keep its current language until its next message or the next conversation, as on the website.
+
+---
+
+## 6. Notes
 
 - **Event order** is: bot start, then the webhook script, and later finished.
 - On iOS, observe with `queue: .main` as shown above. On Android the listener is already called on the main thread.

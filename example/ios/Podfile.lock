@@ -1447,7 +1447,7 @@ PODS:
     - ReactCommon/turbomodule/bridging
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
-    - ReveChatSDK (= 3.1.4-stc)
+    - ReveChatSDK (= 3.1.5-stc)
     - Yoga
   - react-native-safe-area-context (5.11.1):
     - hermes-engine
@@ -1915,7 +1915,7 @@ PODS:
     - React-utils (= 0.86.2)
     - ReactNativeDependencies
   - ReactNativeDependencies (0.86.2)
-  - ReveChatSDK (3.1.4-stc):
+  - ReveChatSDK (3.1.5-stc):
     - WebRTC-lib (~> 155.0)
   - RNCAsyncStorage (1.24.0):
     - hermes-engine
@@ -2020,7 +2020,7 @@ DEPENDENCIES:
   - ReactCodegen (from `build/generated/ios/ReactCodegen`)
   - ReactCommon/turbomodule/core (from `../node_modules/react-native/ReactCommon`)
   - ReactNativeDependencies (from `../node_modules/react-native/third-party-podspecs/ReactNativeDependencies.podspec`)
-  - ReveChatSDK (from `https://static.revechat.com/sdk/ios/3.1.4-stc/ReveChatSDK.podspec.json`)
+  - ReveChatSDK (from `https://static.revechat.com/sdk/ios/3.1.5-stc/ReveChatSDK.podspec.json`)
   - "RNCAsyncStorage (from `../node_modules/@react-native-async-storage/async-storage`)"
   - Yoga (from `../node_modules/react-native/ReactCommon/yoga`)
 
@@ -2183,7 +2183,7 @@ EXTERNAL SOURCES:
   ReactNativeDependencies:
     :podspec: "../node_modules/react-native/third-party-podspecs/ReactNativeDependencies.podspec"
   ReveChatSDK:
-    :podspec: https://static.revechat.com/sdk/ios/3.1.4-stc/ReveChatSDK.podspec.json
+    :podspec: https://static.revechat.com/sdk/ios/3.1.5-stc/ReveChatSDK.podspec.json
   RNCAsyncStorage:
     :path: "../node_modules/@react-native-async-storage/async-storage"
   Yoga:
@@ -2266,11 +2266,11 @@ SPEC CHECKSUMS:
   ReactCodegen: b4e2c5f0d9415b8fe2faf163fca6f40c62f9666a
   ReactCommon: 9002f006f571256348994183f7d4387aa7cf84e8
   ReactNativeDependencies: 2bd6854ade79bf1b60586d1ab7813a389df1b6bf
-  ReveChatSDK: 8fa9646ada7f4149f6a58dbd9f092fb5b10dbdf3
+  ReveChatSDK: dc8b2a9e8a4bd1791ba06cc543ae33e7aac439cc
   RNCAsyncStorage: 10bc74ee47a3901f6a93857367bf60ecc020a0ba
   WebRTC-lib: de5ea4da1453a5681208fb273087eb6c937a3430
   Yoga: 542a30dafe5b0f5f1d9f185ea7b2a3811ac54801
 
-PODFILE CHECKSUM: b7361a917ddc1fa37a46c30fc70ec1e1547dde8b
+PODFILE CHECKSUM: e876d8c885c2aaf33b8fa773dbc452dc2c07c883
 
 COCOAPODS: 1.16.2

@@ -15,6 +15,7 @@ RCT_EXPORT_MODULE(ReveChat)
 // Posted by the SDK (names are plain strings, so an older SDK that never posts them still links).
 static NSString *const ReveChatBotStartNotification = @"ReveChatBotStartNotification";
 static NSString *const ReveChatWebHookNotification = @"ReveChatWebHookNotification";
+static void ReveChatApplyBotWebhookExtraData(ReveChatManager *manager, id extraData);
 static NSString *const ReveChatBotFinishedNotification = @"ReveChatBotFinishedNotification";
 static NSString *const ReveChatOpenedNotification = @"ReveChatOpenedNotification";
 static NSString *const ReveChatClosedNotification = @"ReveChatClosedNotification";
@@ -384,6 +385,10 @@ RCT_EXPORT_METHOD(startChat:(NSDictionary *)options
     NSString *token = [ReveChatString(options, @"botWebhookToken") stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
     [manager setValue:(token.length > 0 ? token : nil) forKey:@"botWebhookToken"];
   }
+  // Extra webhook fields, before isLoggedIn so a call it makes carries them. Left out, the current ones stay.
+  if (options[@"botWebhookExtraData"] != nil) {
+    ReveChatApplyBotWebhookExtraData(manager, options[@"botWebhookExtraData"]);
+  }
   // isLoggedIn only when passed: an app that reports login with setLoggedIn() keeps that state.
   if (options[@"isLoggedIn"] != nil && options[@"isLoggedIn"] != [NSNull null]
       && [manager respondsToSelector:NSSelectorFromString(@"setVisitorLoggedIn:")]) {
@@ -501,6 +506,33 @@ RCT_EXPORT_METHOD(logout:(RCTPromiseResolveBlock)resolve
   resolve(nil);
 }
 
+// Extra fields for the bot's login webhook (botWebhookExtraData): string values only; an older SDK ignores them.
+static void ReveChatApplyBotWebhookExtraData(ReveChatManager *manager, id extraData)
+{
+  if (![manager respondsToSelector:NSSelectorFromString(@"setBotWebhookExtraData:")]) {
+    return;
+  }
+  NSMutableDictionary *fields = [NSMutableDictionary dictionary];
+  if ([extraData isKindOfClass:NSDictionary.class]) {
+    [(NSDictionary *)extraData enumerateKeysAndObjectsUsingBlock:^(id key, id value, BOOL *stop) {
+      if ([key isKindOfClass:NSString.class] && [value isKindOfClass:NSString.class]) {
+        fields[key] = value;
+      }
+    }];
+  }
+  [manager setValue:(fields.count > 0 ? fields : nil) forKey:@"botWebhookExtraData"];
+}
+
+RCT_EXPORT_METHOD(setBotWebhookExtraData:(NSDictionary *)extraData
+                  resolver:(RCTPromiseResolveBlock)resolve
+                  rejecter:(RCTPromiseRejectBlock)reject)
+{
+  dispatch_async(dispatch_get_main_queue(), ^{
+    ReveChatApplyBotWebhookExtraData([ReveChatManager sharedManager], extraData);
+    resolve(nil);
+  });
+}
+
 // The customer logged in to or out of the app: onAppLoginWithName:phone:subscriberNumber: / onAppLogout, which tell the
 // chatbot through its login webhook. An SDK without them gets visitorLoggedIn; an older one ignores it.
 RCT_EXPORT_METHOD(setLoggedIn:(BOOL)loggedIn
@@ -517,6 +549,10 @@ RCT_EXPORT_METHOD(setLoggedIn:(BOOL)loggedIn
     };
     SEL loginSelector = NSSelectorFromString(@"onAppLoginWithName:phone:subscriberNumber:");
     SEL logoutSelector = NSSelectorFromString(@"onAppLogout");
+    // Extra webhook fields first, so a call the login makes carries them. Left out, the current ones stay.
+    if (loggedIn && values[@"extraData"] != nil) {
+      ReveChatApplyBotWebhookExtraData(manager, values[@"extraData"]);
+    }
     if (loggedIn && [manager respondsToSelector:loginSelector]) {
       ((void (*)(id, SEL, NSString *, NSString *, NSString *))objc_msgSend)(
           manager, loginSelector, detail(@"name"), detail(@"phone"), detail(@"subscriberNumber"));
