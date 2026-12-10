@@ -1,3 +1,13 @@
+## 0.1.7
+
+* Android SDK `3.4.14_stc` and iOS SDK `3.1.6-stc`.
+* iOS: change the `ReveChatSDK` line in `ios/Podfile` to
+  `pod 'ReveChatSDK', :podspec => 'https://static.revechat.com/sdk/ios/3.1.6-stc/ReveChatSDK.podspec.json'`.
+* Attachments go to STC's secured file service, sent with the customer's chat login. Only file types the chat server
+  accepts can be attached: images (JPG, PNG, GIF, WebP; HEIC photos are sent as JPG), PDF, Word, Excel and PowerPoint
+  files, ZIP, text and CSV, audio and video. Other files are refused with a message, and a file whose content does
+  not match its type is not sent. No code changes are needed.
+
 ## 0.1.6
 
 * Android SDK `3.4.13_stc` and iOS SDK `3.1.5-stc`.
