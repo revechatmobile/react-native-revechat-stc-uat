@@ -5,8 +5,8 @@ Add live chat to an existing React Native app in about 15 minutes. Do the steps 
 
 **You need from ReveChat:** your **Account ID** (for example `2088935`).
 
-**SDK versions:** Android `3.4.14_stc`, iOS `ReveChatSDK 3.1.6-stc`. Each one connects to both the STC production and UAT
-servers; see *Production or UAT* below.
+**SDK versions:** Android `3.4.15_stc`, iOS `ReveChatSDK 3.1.8-stc`. Both connect to STC
+production.
 
 Works with React Native 0.73 or later, New Architecture and Hermes included. Not for Expo Go (use a development build).
 
@@ -15,7 +15,7 @@ Works with React Native 0.73 or later, New Architecture and Hermes included. Not
 ## Step 1. Install
 
 ```sh
-npm install git+ssh://git@github.com/revechatmobile/react-native-revechat-stc-uat.git#v0.1.7
+npm install git+ssh://git@github.com/revechatmobile/react-native-revechat-stc-uat.git#v0.1.8
 ```
 
 Autolinking does the rest. There is nothing to add to `MainApplication` or `AppDelegate`.
@@ -43,7 +43,7 @@ targetSdkVersion = 36
 **2.3 `android/gradle.properties`**: add the SDK version:
 
 ```properties
-ReveChat_sdkVersion=3.4.14_stc
+ReveChat_sdkVersion=3.4.15_stc
 ```
 
 The SDK's FileProviders use their own names (for example `${applicationId}.revechatsdk.provider`), so they do not clash
@@ -56,11 +56,11 @@ Run Gradle with JDK 17.0.14 or later (21 works too). Done with Android.
 ## Step 3. iOS (2 edits)
 
 **3.1 `ios/Podfile`: add one line, then install the pods.** The wrapper uses the ReveChat iOS SDK
-`ReveChatSDK 3.1.6-stc` (the STC build). Add this line inside your
+`ReveChatSDK 3.1.8-stc` (the STC build). Add this line inside your
 app's `target '<YourApp>' do` block:
 
 ```ruby
-pod 'ReveChatSDK', :podspec => 'https://static.revechat.com/sdk/ios/3.1.6-stc/ReveChatSDK.podspec.json'
+pod 'ReveChatSDK', :podspec => 'https://static.revechat.com/sdk/ios/3.1.8-stc/ReveChatSDK.podspec.json'
 ```
 
 ```sh
@@ -68,8 +68,7 @@ cd ios && pod install
 ```
 
 Its only dependency is `WebRTC-lib`. Keep your existing `use_frameworks!` setting (static or dynamic); no hooks or `ENV`
-flags are needed. `Podfile.lock` then shows `ReveChatSDK (3.1.6-stc)`. It connects to **STC production** unless you
-call `setEnvironment('uat')` before `startChat`.
+flags are needed. `Podfile.lock` then shows `ReveChatSDK (3.1.8-stc)`. It connects to **STC production**.
 
 **Coming from `3.1.0-stc-uat`, `3.1.1-stc`, `3.1.2-stc` or `3.1.3-stc`?** Update the wrapper, add or update the line above, run `pod install`, then clean the build in
 Xcode (*Product → Clean Build Folder*) and rebuild. If ReveChat tells you the SDK behind a version was replaced, clear
@@ -163,21 +162,6 @@ npx react-native run-ios
 ```
 
 Tap the button: the ReveChat chat screen opens. That is the whole integration.
-
----
-
-## Production or UAT
-
-The chat connects to **production** unless you choose otherwise. To use UAT, call this before `startChat`:
-
-```ts
-import { setEnvironment } from 'react-native-revechat';
-
-await setEnvironment(__DEV__ ? 'uat' : 'production'); // 'uat' for testing, 'production' for your users
-```
-
-The SDK saves the choice and keeps each environment's chat data apart. Switching while a chat is open closes that chat. Test builds should always set `'uat'`: on production your test chats
-reach real agents.
 
 ---
 
@@ -364,8 +348,8 @@ When the SDK calls the webhook:
 | The bot sends `loginToChatbot({"chatbot_id":"...","session_id":"..."})` | Always |
 | `logout()` | None; the next chat is a new visitor |
 
-The SDK posts to `https://<server>/chat-websocket/api/webhook/v1/chatbot/<botId>/login`, where `<server>` is the one
-chosen with `setEnvironment`, with `Authorization: Bearer <token>`. `botId` and `sessionId` are the values the
+The SDK posts to `https://<server>/chat-websocket/api/webhook/v1/chatbot/<botId>/login`, where `<server>` is the
+STC production server, with `Authorization: Bearer <token>`. `botId` and `sessionId` are the values the
 `botStart` event gives your app:
 
 ```json
@@ -714,7 +698,6 @@ to remove an account's data (for example on logout). Nothing else is needed.
 | `handlePushMessage(data)` | Android | Shows the ReveChat notification for an FCM message. |
 | `setLogEnabled(enabled)` | Android | SDK logging on or off. |
 | `clearAccountData(accountId)` | Android, iOS | Deletes the history and visitor identity stored for one account (for example on logout). Android `3.4.9_stc`, iOS `3.1.1-stc`. |
-| `setEnvironment('production' \| 'uat')` | Android, iOS | Chooses the STC server. See *Production or UAT*. |
 | `logout()` | Android, iOS | Closes the chat and clears the visitor's local history and identity. Call it when your app's user logs out. |
 | `addChatListener(event, listener)` | Android, iOS | `'botStart'`, `'webHook'`, `'botFinished'` (bot login), `'chatOpened'`, `'chatClosed'`, `'unreadCount'` (chat screen and unread badge), `'chatState'` (a chat started or ended) and, on iOS, `'notificationTap'`. Returns a function that removes the listener. |
 | `getChatState()` | Android, iOS | `'active'` while a chat runs, otherwise `'inactive'`; see [Show your chat button only while a chat runs](#show-your-chat-button-only-while-a-chat-runs). |
@@ -764,7 +747,7 @@ Calls that do not apply to the platform resolve without error, so you need no `P
 | Android: `Duplicate class android.support.v4...` | Add `android.enableJetifier=true` to `gradle.properties` (SDK 3.4.0 only). |
 | The chat still uses the system font | Android: the file must be in `android/app/src/main/assets/fonts/` and the app rebuilt. iOS: the file must be listed in the target's *Build Phases → Copy Bundle Resources*. On both: pass the **file name** (`Cairo-Regular.ttf`), not the font family name, and use an SDK version with font support (older SDKs ignore `font`). The Android log line `ReveChatFont: font file not found in assets` and the iOS log line `font file not found in the app bundle` name the file that was not found. |
 | iOS: crash at launch, `Symbol not found: ...hermes3cdp11CDPDebugAPI...` | A Release Hermes is left in `ios/Pods` from an earlier Release build. `rm -rf ios/Pods/hermes-engine && pod install`. Not ReveChat-specific. |
-| iOS `pod install`: `Unable to find a specification for ReveChatSDK (= 3.1.6-stc)` | The `pod 'ReveChatSDK', :podspec => ...` line is missing from your app target. Step 3.1. |
+| iOS `pod install`: `Unable to find a specification for ReveChatSDK (= 3.1.8-stc)` | The `pod 'ReveChatSDK', :podspec => ...` line is missing from your app target. Step 3.1. |
 | iOS: app closes when the chat uses the camera, microphone or photos | Step 3.2 (the four `Info.plist` keys). |
 | iOS build: `IPHONEOS_DEPLOYMENT_TARGET is set to 13.4, but the range of supported deployment target versions is 15.0 to ...` | Step 3.1, the Xcode 27 `post_install` addition. |
 | iOS device: the app does not start, `UIScene life cycle is required for apps built with this SDK` | Step 3.3 (scene delegate). |
@@ -783,9 +766,9 @@ Calls that do not apply to the platform resolve without error, so you need no `P
 |---|---|---|
 | React Native | 0.86.2 (New Architecture, Hermes) | 0.86.2 (New Architecture, Hermes, static frameworks, prebuilt RN dependencies) |
 | Minimum OS | Android 7.0 (`minSdkVersion` 24) | iOS 15.0 |
-| SDK version | `3.4.14_stc` | `3.1.6-stc` |
+| SDK version | `3.4.15_stc` | `3.1.8-stc` |
 
 **Not supported:** runtime theming of the widget colours from the app (only the background can be chosen), Huawei HMS push.
 
-A working reference app is in `example/` (React Native 0.86.2, a form that is remembered between launches, a chat language dropdown, a chat background dropdown and colour field, a custom font switch, an STC production / UAT switch, log out, and on iOS
+A working reference app is in `example/` (React Native 0.86.2, a form that is remembered between launches, a chat language dropdown, a chat background dropdown and colour field, a custom font switch, log out, and on iOS
 notification banners with tap-to-open in `AppDelegate.swift`).

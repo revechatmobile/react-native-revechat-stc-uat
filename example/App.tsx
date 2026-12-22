@@ -21,7 +21,6 @@ import {
   addChatListener,
   getChatState,
   logout,
-  setEnvironment,
   setLoggedIn as reportAppLogin,
   startChat,
   type ChatState,
@@ -79,8 +78,6 @@ function Home() {
   const [restored, setRestored] = useState(false);
   // The last bot events the SDK reported (bot start, webhook script, chat finished), newest first.
   const [events, setEvents] = useState<string[]>([]);
-  // STC SDK: false = production (the default), true = UAT.
-  const [uat, setUat] = useState(false);
   // Whether a chat is running: the floating OPEN CHAT button is shown only while it is 'active'.
   const [chatState, setChatState] = useState<ChatState>('inactive');
 
@@ -159,7 +156,6 @@ function Home() {
             setBackground(saved.background);
           }
           setBackgroundColor(saved.backgroundColor ?? '');
-          setUat(!!saved.uat);
           if (LANGUAGES.some(l => l.value === saved.language)) {
             setLanguage(saved.language);
           }
@@ -175,13 +171,13 @@ function Home() {
         STORAGE_KEY,
         JSON.stringify({
           accountId, name, email, phone, subscriberNumber, webhookToken, loggedIn, appBundleId,
-          customFont, language, background, backgroundColor, uat,
+          customFont, language, background, backgroundColor,
         }),
       ).catch(() => {});
     }
   }, [
     restored, accountId, name, email, phone, subscriberNumber, webhookToken, loggedIn, appBundleId,
-    customFont, language, background, backgroundColor, uat,
+    customFont, language, background, backgroundColor,
   ]);
 
   const onStartChat = async () => {
@@ -195,14 +191,6 @@ function Home() {
     }
     setBusy(true);
     try {
-      try {
-        // Picks the STC server (production or UAT) before the chat starts. Builds without the switch reject; ignored.
-        await setEnvironment(uat ? 'uat' : 'production');
-      } catch (e) {
-        if (!(e instanceof Error && /E_UNSUPPORTED|no environment switch/.test(e.message + String((e as {code?: string}).code)))) {
-          throw e;
-        }
-      }
       // The values are passed straight to the native Android / iOS SDK.
       await startChat({
         headerCloseButton: true,
@@ -424,10 +412,6 @@ function Home() {
         <View style={styles.row}>
           <Text style={styles.rowLabel}>Custom font (Xarrovv)</Text>
           <Switch value={customFont} onValueChange={setCustomFont} />
-        </View>
-        <View style={styles.row}>
-          <Text style={styles.rowLabel}>Server: {uat ? 'STC UAT' : 'STC production'}</Text>
-          <Switch value={uat} onValueChange={setUat} />
         </View>
         <Text style={styles.eventsTitle}>Chat state: {chatState}</Text>
         <Text style={styles.eventsTitle}>Chat events</Text>

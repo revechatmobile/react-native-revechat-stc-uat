@@ -1,3 +1,19 @@
+## 0.1.8
+
+* Android SDK `3.4.15_stc` and iOS SDK `3.1.8-stc`.
+* iOS: change the `ReveChatSDK` line in `ios/Podfile` to
+  `pod 'ReveChatSDK', :podspec => 'https://static.revechat.com/sdk/ios/3.1.8-stc/ReveChatSDK.podspec.json'`.
+* **Breaking:** `setEnvironment` and the `ReveChatEnvironment` type are removed. The SDK connects to STC production only
+  and no longer contains the UAT address. Remove the calls from your app.
+* Logging is off. On Android the app can turn it on with `setLogEnabled(true)`; tokens, passwords and the subscriber
+  number are masked.
+  The Android SDK no longer writes a log file or offers *Share Log File*.
+* The SDKs no longer contain TURN logins, test or development addresses, test identities or unused files.
+* The SDKs no longer contact Google to check the internet connection; the phone's own network status is used.
+* Android: other apps can no longer start the chat screen or the SDK's services, and the SDK's chat data is excluded
+  from backups.
+* iOS: the SDK no longer allows insecure (HTTP) connections in its own settings.
+
 ## 0.1.7
 
 * Android SDK `3.4.14_stc` and iOS SDK `3.1.6-stc`.

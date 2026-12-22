@@ -109,8 +109,6 @@ export type ServiceNotificationOptions = {
   content: string;
 };
 
-export type ReveChatEnvironment = 'production' | 'uat';
-
 type ReveChatNative = {
   // The chat window options stay optional (left out, the SDK build's default applies), and so do the login options
   // (left out, the SDK keeps the current value).
@@ -125,7 +123,6 @@ type ReveChatNative = {
   setBotWebhookExtraData(extraData: Record<string, string> | null): Promise<void>;
   getUnreadCount(): Promise<number>;
   getChatState(): Promise<ChatState>;
-  setEnvironment(environment: ReveChatEnvironment): Promise<void>;
   handlePushMessage(data: Record<string, string>): Promise<void>;
   setLogEnabled(enabled: boolean): Promise<void>;
   setServiceNotification(title: string, content: string): Promise<void>;
@@ -203,18 +200,6 @@ export async function clearAccountData(accountId: string): Promise<void> {
     throw new Error('react-native-revechat: accountId is required.');
   }
   return native().clearAccountData(accountId.trim());
-}
-
-/**
- * STC build only: chooses the chat server, `'production'` (the default) or `'uat'`. Call it before `startChat`.
- * The choice is saved by the SDK, and the chat data of each environment is kept apart. Switching while a chat is open
- * closes that chat. Needs an STC SDK build with the switch (Android and iOS); rejects with `E_UNSUPPORTED` otherwise.
- */
-export async function setEnvironment(environment: ReveChatEnvironment): Promise<void> {
-  if (!isSupported) {
-    return;
-  }
-  return native().setEnvironment(environment);
 }
 
 /**

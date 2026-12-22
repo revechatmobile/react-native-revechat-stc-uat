@@ -185,33 +185,6 @@ class ReveChatModule(context: ReactApplicationContext) : ReactContextBaseJavaMod
   }
 
   /**
-   * STC build only: chooses the chat server, "production" (default) or "uat". Needs the STC SDK that has
-   * ReveChat.setEnvironment; other builds and older SDKs reject with E_UNSUPPORTED.
-   */
-  @ReactMethod
-  fun setEnvironment(environment: String, promise: Promise) {
-    val name = environment.trim().uppercase()
-    if (name != "PRODUCTION" && name != "UAT") {
-      promise.reject("E_INVALID_ARGUMENT", "environment must be 'production' or 'uat'")
-      return
-    }
-    try {
-      val enumClass = Class.forName("com.revesoft.revechatsdk.utils.ReveChatEnvironment")
-      val value = enumClass.enumConstants!!.first { (it as Enum<*>).name == name }
-      ReveChat::class.java.getMethod("setEnvironment", enumClass).invoke(null, value)
-      promise.resolve(null)
-    } catch (e: ClassNotFoundException) {
-      promise.reject("E_UNSUPPORTED", "This ReveChat SDK has no environment switch (needs the STC SDK)", e)
-    } catch (e: NoSuchMethodException) {
-      promise.reject("E_UNSUPPORTED", "This ReveChat SDK has no environment switch (needs the STC SDK)", e)
-    } catch (e: java.lang.reflect.InvocationTargetException) {
-      promise.reject("E_ENVIRONMENT", e.targetException?.message ?: e.message, e.targetException ?: e)
-    } catch (e: Exception) {
-      promise.reject("E_ENVIRONMENT", e.message, e)
-    }
-  }
-
-  /**
    * Logs the visitor out: closes the chat and clears the local chat history, visitor id and saved visitor details, so
    * the next chat starts as a new visitor (SDK 3.4.7 or later).
    */

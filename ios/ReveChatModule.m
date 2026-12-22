@@ -457,27 +457,6 @@ RCT_EXPORT_METHOD(clearAccountData:(NSString *)accountId
   resolve(nil);
 }
 
-// STC iOS SDK only: chooses the chat server. +[ReveChatManager setEnvironment:] (0 = production, 1 = UAT) is looked up by
-// name because other SDK builds do not have it.
-RCT_EXPORT_METHOD(setEnvironment:(NSString *)environment
-                  resolver:(RCTPromiseResolveBlock)resolve
-                  rejecter:(RCTPromiseRejectBlock)reject)
-{
-  NSString *name = [environment lowercaseString];
-  if (![name isEqualToString:@"production"] && ![name isEqualToString:@"uat"]) {
-    reject(@"E_INVALID_ARGUMENT", @"environment must be 'production' or 'uat'", nil);
-    return;
-  }
-  Class managerClass = NSClassFromString(@"ReveChatManager");
-  SEL selector = NSSelectorFromString(@"setEnvironment:");
-  if (managerClass == nil || ![managerClass respondsToSelector:selector]) {
-    reject(@"E_UNSUPPORTED", @"This ReveChat SDK has no environment switch (needs the STC SDK)", nil);
-    return;
-  }
-  ((void (*)(Class, SEL, NSInteger))objc_msgSend)(managerClass, selector, [name isEqualToString:@"uat"] ? 1 : 0);
-  resolve(nil);
-}
-
 // Logs the visitor out: clears the data of the account the chat last ran on (history, visitor id, saved details) and
 // stops its session, so the next chat starts as a new visitor.
 RCT_EXPORT_METHOD(logout:(RCTPromiseResolveBlock)resolve

@@ -47,8 +47,6 @@ ReveChat.logout()
   send, captured photos and videos, resized images, the temporary send folder and the files the visitor downloaded
   from the agent (in the app's own media folder). Files saved in the phone's shared
   Downloads or Pictures folders belong to the user and are not deleted.
-- In the STC build, `logout()` clears the environment now selected (UAT or production). The other environment's data is
-  left alone. `ReveChat.clearDataForAccount(accountId)` clears both.
 
 ### iOS
 
