@@ -2,11 +2,11 @@ require "json"
 
 package = JSON.parse(File.read(File.join(__dir__, "package.json")))
 
-# 3.1.8-stc is the STC build of ReveChatSDK 3.1.8 (STC production): an XCFramework
+# 3.1.9-stc is the STC build of ReveChatSDK 3.1.9 (STC production): an XCFramework
 # (device + simulator) whose only dependency is WebRTC-lib. The host Podfile adds
-#   pod 'ReveChatSDK', :podspec => 'https://static.revechat.com/sdk/ios/3.1.8-stc/ReveChatSDK.podspec.json'
+#   pod 'ReveChatSDK', :podspec => 'https://static.revechat.com/sdk/ios/3.1.9-stc/ReveChatSDK.podspec.json'
 # Override per app with REVECHAT_IOS_SDK_VERSION.
-sdk_version = ENV["REVECHAT_IOS_SDK_VERSION"] || "3.1.8-stc"
+sdk_version = ENV["REVECHAT_IOS_SDK_VERSION"] || "3.1.9-stc"
 
 Pod::Spec.new do |s|
   s.name         = "react-native-revechat"

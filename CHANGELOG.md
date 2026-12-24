@@ -1,3 +1,15 @@
+## 0.1.9
+
+* iOS SDK `3.1.9-stc`. The Android SDK stays at `3.4.15_stc`.
+* iOS: change the `ReveChatSDK` line in `ios/Podfile` to
+  `pod 'ReveChatSDK', :podspec => 'https://static.revechat.com/sdk/ios/3.1.9-stc/ReveChatSDK.podspec.json'`.
+* **Fixed (iOS):** with `3.1.8-stc` the chat did not connect and showed *Something went wrong* after about 25 seconds.
+  The chat now connects when it opens.
+* **Fixed (iOS):** the Back button closes the chat after a failed connection.
+* **Fixed (iOS):** when the server does not answer, the message and the Back button appear after about 25 seconds instead
+  of an endless loading screen.
+* No code changes are needed.
+
 ## 0.1.8
 
 * Android SDK `3.4.15_stc` and iOS SDK `3.1.8-stc`.
