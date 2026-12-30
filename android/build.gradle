@@ -22,27 +22,28 @@ if (!reveChatUseLocalSdk) {
 }
 
 // The SDK's transitive artifacts are resolved by the app project, so the repositories
-// must be added to every project, not only to this library. `exclusiveContent` makes Gradle
-// look up these groups only here and never ask the app's other repositories for them.
+// must be added to every project, not only to this library.
+// No `exclusiveContent` here: it changes the app's other repositories, and Gradle refuses that once
+// they have been used ("Cannot mutate content repository descriptor"), as with configureondemand.
+// Instead the folder only answers for its own groups and goes first in each project's list, so
+// Gradle finds these groups here before it asks any other repository, such as an old ReveChat one.
 rootProject.allprojects {
-  repositories {
-    if (reveChatUseLocalSdk) {
-      exclusiveContent {
-        forRepository { mavenLocal() }
-        filter { includeGroup "com.revesoft.revechatsdk" }
-      }
+  def reveChatRepos = []
+  if (reveChatUseLocalSdk) {
+    reveChatRepos << repositories.mavenLocal {
+      content { includeGroup "com.revesoft.revechatsdk" }
     }
-    exclusiveContent {
-      forRepository {
-        maven {
-          name = "ReveChatBundled"
-          url = reveChatBundledMaven
-        }
-      }
-      filter {
-        reveChatBundledGroups.each { includeGroup it }
-      }
+  }
+  reveChatRepos << repositories.maven {
+    name = "ReveChatBundled"
+    url = reveChatBundledMaven
+    content {
+      reveChatBundledGroups.each { includeGroup it }
     }
+  }
+  reveChatRepos.reverse().each { r ->
+    repositories.remove(r)
+    repositories.addFirst(r)
   }
 }
 

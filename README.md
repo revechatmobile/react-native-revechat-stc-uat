@@ -11,7 +11,7 @@ or add any native files.
 ## Install
 
 ```sh
-npm install git+ssh://git@github.com/revechatmobile/react-native-revechat-stc-uat.git#v0.1.10
+npm install git+ssh://git@github.com/revechatmobile/react-native-revechat-stc-uat.git#v0.1.11
 ```
 
 Rebuild the app afterwards. A JavaScript reload is not enough, because native code was added.
@@ -19,9 +19,17 @@ Rebuild the app afterwards. A JavaScript reload is not enough, because native co
 > **Upgrading from any earlier version:** remove every call to `setEnvironment` and its import. The function no longer
 > exists; the SDK connects to STC production only.
 
+### Upgrading from 0.1.10
+
+1. Install `#v0.1.11` as above.
+2. Rebuild the app. No code changes are needed. 0.1.10 failed to build with `org.gradle.configureondemand=true` and
+   *Cannot mutate content repository descriptor ... after repository has been used*; 0.1.11 builds. If you use
+   `configureondemand`, keep the repository block from [Maven repository](#maven-repository) in your
+   `android/build.gradle`.
+
 ### Upgrading from 0.1.9
 
-1. Install `#v0.1.10` as above.
+1. Install `#v0.1.11` as above.
 2. **Android:** in `android/build.gradle`, remove the `maven { url "https://jfrog-artifact.revechat.com/artifactory/artifactory/" ... }`
    block, with its `content { ... }` filter. Remove `https://jitpack.io` and
    `https://maven.iptelephony.revesoft.com/...` too if you added them only for ReveChat. Remove `ReveChat_sdkVersion`
@@ -32,7 +40,7 @@ Rebuild the app afterwards. A JavaScript reload is not enough, because native co
 
 ### Upgrading from 0.1.8
 
-1. Install `#v0.1.10` as above, and do the **Android** step of [Upgrading from 0.1.9](#upgrading-from-019).
+1. Install `#v0.1.11` as above, and do the **Android** step of [Upgrading from 0.1.9](#upgrading-from-019).
 2. **iOS:** change the `ReveChatSDK` line in `ios/Podfile` to
    `pod 'ReveChatSDK', :podspec => 'https://static.revechat.com/sdk/ios/3.1.9-stc/ReveChatSDK.podspec.json'`, run
    `pod install`, then *Clean Build Folder* in Xcode.
@@ -41,7 +49,7 @@ Rebuild the app afterwards. A JavaScript reload is not enough, because native co
 
 ### Upgrading from 0.1.7
 
-1. Install `#v0.1.10` as above, and do the **Android** step of [Upgrading from 0.1.9](#upgrading-from-019).
+1. Install `#v0.1.11` as above, and do the **Android** step of [Upgrading from 0.1.9](#upgrading-from-019).
 2. **Android:** the wrapper now uses SDK `3.4.15_stc`. If your `android/gradle.properties` sets `ReveChat_sdkVersion`,
    change it to `3.4.15_stc` (or remove the line).
 3. **iOS:** change the `ReveChatSDK` line in `ios/Podfile` to
@@ -60,7 +68,7 @@ Rebuild the app afterwards. A JavaScript reload is not enough, because native co
 
 ### Upgrading from 0.1.6
 
-1. Install `#v0.1.10` as above, and do the **Android** step of [Upgrading from 0.1.9](#upgrading-from-019).
+1. Install `#v0.1.11` as above, and do the **Android** step of [Upgrading from 0.1.9](#upgrading-from-019).
 2. **Android:** the wrapper now uses SDK `3.4.15_stc`. If your `android/gradle.properties` sets `ReveChat_sdkVersion`,
    change it to `3.4.15_stc` (or remove the line).
 3. **iOS:** change the `ReveChatSDK` line in `ios/Podfile` to
@@ -74,7 +82,7 @@ Rebuild the app afterwards. A JavaScript reload is not enough, because native co
 
 ### Upgrading from 0.1.5
 
-1. Install `#v0.1.10` as above, and do the **Android** step of [Upgrading from 0.1.9](#upgrading-from-019).
+1. Install `#v0.1.11` as above, and do the **Android** step of [Upgrading from 0.1.9](#upgrading-from-019).
 2. **Android:** the wrapper now uses SDK `3.4.15_stc`. If your `android/gradle.properties` sets `ReveChat_sdkVersion`,
    change it to `3.4.15_stc` (or remove the line).
 3. **iOS:** change the `ReveChatSDK` line in `ios/Podfile` to
@@ -88,7 +96,7 @@ Rebuild the app afterwards. A JavaScript reload is not enough, because native co
 
 ### Upgrading from 0.1.4
 
-1. Install `#v0.1.10` as above, and do the **Android** step of [Upgrading from 0.1.9](#upgrading-from-019).
+1. Install `#v0.1.11` as above, and do the **Android** step of [Upgrading from 0.1.9](#upgrading-from-019).
 2. **Android:** the wrapper now uses SDK `3.4.15_stc`. If your `android/gradle.properties` sets `ReveChat_sdkVersion`,
    change it to `3.4.15_stc` (or remove the line).
 3. **iOS:** change the `ReveChatSDK` line in `ios/Podfile` to
@@ -101,7 +109,7 @@ Rebuild the app afterwards. A JavaScript reload is not enough, because native co
 
 ### Upgrading from 0.1.3
 
-1. Install `#v0.1.10` as above, and do the **Android** step of [Upgrading from 0.1.9](#upgrading-from-019).
+1. Install `#v0.1.11` as above, and do the **Android** step of [Upgrading from 0.1.9](#upgrading-from-019).
 2. **Android:** the wrapper now uses SDK `3.4.15_stc`. If your `android/gradle.properties` sets `ReveChat_sdkVersion`,
    change it to `3.4.15_stc` (or remove the line).
 3. **iOS:** change the `ReveChatSDK` line in `ios/Podfile` to
@@ -111,7 +119,7 @@ Rebuild the app afterwards. A JavaScript reload is not enough, because native co
 
 ### Upgrading from 0.1.2
 
-1. Install `#v0.1.10` as above, and do the **Android** step of [Upgrading from 0.1.9](#upgrading-from-019).
+1. Install `#v0.1.11` as above, and do the **Android** step of [Upgrading from 0.1.9](#upgrading-from-019).
 2. **Android:** the wrapper now uses SDK `3.4.15_stc`. If your `android/gradle.properties` sets `ReveChat_sdkVersion`,
    change it to `3.4.15_stc` (or remove the line).
 3. **iOS:** change the `ReveChatSDK` line in `ios/Podfile` to
@@ -501,11 +509,12 @@ in `node_modules/react-native-revechat/android/maven`:
 | `com.github.squti:Android-Wave-Recorder` | `2.0.1` |
 
 Everything else comes from `google()` and `mavenCentral()`, which a React Native app already declares. The wrapper adds
-this folder to every project of your app, and Gradle looks up these four groups only there, never in your other
-repositories. Your build does not contact any ReveChat server or JitPack.
+this folder to every project of your app, first in the list of repositories, and the folder only answers for these four
+groups. Gradle finds them there before it asks any other repository, so your build does not contact any ReveChat server.
 
-If your project uses `org.gradle.configureondemand=true`, the wrapper's repositories can be applied after `:app` has
-already tried to resolve the SDK, and `:app` then fails to find `revechatsdk`. Declare the folder yourself in that case:
+**If your project uses `org.gradle.configureondemand=true`, you must declare the folder yourself.** Gradle then resolves
+`:app` before it applies the wrapper's build file, and `:app` fails to find `revechatsdk`. Add this to your
+`android/build.gradle`:
 
 ```groovy
 // android/build.gradle

@@ -1,3 +1,14 @@
+## 0.1.11
+
+* **Fixed (Android):** with `org.gradle.configureondemand=true` the build failed with *Cannot mutate content repository
+  descriptor 'Google' after repository has been used*. The wrapper no longer uses `exclusiveContent`. It adds the
+  package's `android/maven` folder first in each project's repositories, with a filter so the folder only answers for
+  the ReveChat SDK, WebRTC, ccp and Android-Wave-Recorder. Gradle still finds them there before it asks any other
+  repository, also when an old ReveChat repository is still declared in your app.
+* With `configureondemand`, keep declaring the folder in your own `android/build.gradle`; see
+  [Maven repository](README.md#maven-repository).
+* The SDKs and bundled libraries are unchanged: Android `3.4.15_stc`, iOS `3.1.9-stc`. No code changes are needed.
+
 ## 0.1.10
 
 * **Android builds no longer need the `jfrog-artifact.revechat.com` Maven server, JitPack or any other ReveChat server.**
