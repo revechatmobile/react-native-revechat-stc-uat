@@ -1,3 +1,16 @@
+## 0.1.10
+
+* **Android builds no longer need the `jfrog-artifact.revechat.com` Maven server, JitPack or any other ReveChat server.**
+  The package now carries the Android SDK `3.4.15_stc` and the libraries it needs that are not on Google or Maven
+  Central: `com.revesoft.webrtc:libwebrtc:1.0.2`, `com.revesoft.ccp:ccp:2.6.2` and
+  `com.github.squti:Android-Wave-Recorder:2.0.1` (in `android/maven`, about 55 MB).
+* Gradle looks up these libraries only in the package's folder, so a ReveChat server outage, or a ReveChat repository
+  still declared in your app, can no longer break your build or the lookup of unrelated libraries such as
+  `androidx.annotation`.
+* Android: remove the `jfrog-artifact.revechat.com` repository from `android/build.gradle`. See
+  [Upgrading from 0.1.9](README.md#upgrading-from-019).
+* The SDKs are unchanged: Android `3.4.15_stc`, iOS `3.1.9-stc`. No code changes are needed.
+
 ## 0.1.9
 
 * iOS SDK `3.1.9-stc`. The Android SDK stays at `3.4.15_stc`.

@@ -5,28 +5,44 @@ def safeExtGet(prop, fallback) {
   rootProject.ext.has(prop) ? rootProject.ext.get(prop) : fallback
 }
 
-// Override with `ReveChat_sdkVersion=x.y.z` in the app's android/gradle.properties.
+// The SDK version in android/maven. Only a version bundled there resolves; leave
+// `ReveChat_sdkVersion` unset unless ReveChat tells you otherwise.
 def reveChatSdkVersion = rootProject.findProperty("ReveChat_sdkVersion") ?: "3.4.15_stc"
 
-// `ReveChat_useLocalSdk=true` resolves the SDK from mavenLocal first (ReveChat developers only; leave unset).
+// `ReveChat_useLocalSdk=true` resolves the SDK from mavenLocal instead (ReveChat developers only; leave unset).
 def reveChatUseLocalSdk = rootProject.findProperty("ReveChat_useLocalSdk") == "true"
 
+// android/maven holds the SDK and the libraries it needs that are not on Google or Maven Central
+// (ccp, the ReveChat WebRTC build and Android-Wave-Recorder), so the build needs no ReveChat or
+// JitPack server. Resolved here: inside the allprojects block below, `file()` is each project's.
+def reveChatBundledMaven = file("maven").toURI()
+def reveChatBundledGroups = ["com.revesoft.ccp", "com.revesoft.webrtc", "com.github.squti"]
+if (!reveChatUseLocalSdk) {
+  reveChatBundledGroups += "com.revesoft.revechatsdk"
+}
+
 // The SDK's transitive artifacts are resolved by the app project, so the repositories
-// must be added to every project, not only to this library.
+// must be added to every project, not only to this library. `exclusiveContent` makes Gradle
+// look up these groups only here and never ask the app's other repositories for them.
 rootProject.allprojects {
   repositories {
     if (reveChatUseLocalSdk) {
-      mavenLocal {
-        content { includeGroup "com.revesoft.revechatsdk" }
+      exclusiveContent {
+        forRepository { mavenLocal() }
+        filter { includeGroup "com.revesoft.revechatsdk" }
       }
     }
-    maven { url "https://jitpack.io" }
-    // Only queried for the ReveChat WebRTC artifact, so an outage here cannot break unrelated dependencies.
-    maven {
-      url "https://maven.iptelephony.revesoft.com/artifactory/libs-release-local/"
-      content { includeGroup "com.revesoft.webrtc" }
+    exclusiveContent {
+      forRepository {
+        maven {
+          name = "ReveChatBundled"
+          url = reveChatBundledMaven
+        }
+      }
+      filter {
+        reveChatBundledGroups.each { includeGroup it }
+      }
     }
-    maven { url "https://jfrog-artifact.revechat.com/artifactory/artifactory/" }
   }
 }
 

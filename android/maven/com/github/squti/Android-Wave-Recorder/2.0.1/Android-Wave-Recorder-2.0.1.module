@@ -1,0 +1,75 @@
+{
+  "formatVersion" : "1.1",
+  "createdBy" : {
+    "gradle" : {
+      "version" : "8.4"
+    }
+  },
+  "component" : {
+    "group" : "com.github.squti",
+    "module" : "Android-Wave-Recorder",
+    "version" : "2.0.1",
+    "attributes" : {
+      "org.gradle.status" : "release"
+    }
+  },
+  "variants" : [ {
+    "name" : "releaseApiElements-published",
+    "attributes" : {
+      "org.gradle.category" : "library",
+      "org.gradle.usage" : "java-api",
+      "org.jetbrains.kotlin.platform.type" : "androidJvm"
+    },
+    "dependencies" : [ {
+      "group" : "org.jetbrains.kotlin",
+      "module" : "kotlin-stdlib-jdk8",
+      "version" : {
+        "requires" : "1.8.0"
+      }
+    } ],
+    "files" : [ {
+      "name" : "Android-Wave-Recorder-2.0.1.aar",
+      "url" : "Android-Wave-Recorder-2.0.1.aar",
+      "size" : 35069,
+      "sha512" : "34fb7ab80999b227bafab0d15d1d5703ee774ad929dba3412db2a3c8f4de4541bb432ef21bd2a13f27072a6b710c1c4edca6de6b121b17437e06886c1738b830",
+      "sha256" : "668cdb0f63806f4d691e475cb51c528adfd6ba02a2ef9c041572b0bade4108af",
+      "sha1" : "ee4b4b37f56f1010f94cf3697b80a178f9183816",
+      "md5" : "48ac1af261e6b5e0d5a88fadebfbf288"
+    } ]
+  }, {
+    "name" : "releaseRuntimeElements-published",
+    "attributes" : {
+      "org.gradle.category" : "library",
+      "org.gradle.usage" : "java-runtime",
+      "org.jetbrains.kotlin.platform.type" : "androidJvm"
+    },
+    "dependencies" : [ {
+      "group" : "androidx.core",
+      "module" : "core-ktx",
+      "version" : {
+        "requires" : "1.10.1"
+      }
+    }, {
+      "group" : "androidx.lifecycle",
+      "module" : "lifecycle-runtime-ktx",
+      "version" : {
+        "requires" : "2.6.2"
+      }
+    }, {
+      "group" : "org.jetbrains.kotlin",
+      "module" : "kotlin-stdlib-jdk8",
+      "version" : {
+        "requires" : "1.8.0"
+      }
+    } ],
+    "files" : [ {
+      "name" : "Android-Wave-Recorder-2.0.1.aar",
+      "url" : "Android-Wave-Recorder-2.0.1.aar",
+      "size" : 35069,
+      "sha512" : "34fb7ab80999b227bafab0d15d1d5703ee774ad929dba3412db2a3c8f4de4541bb432ef21bd2a13f27072a6b710c1c4edca6de6b121b17437e06886c1738b830",
+      "sha256" : "668cdb0f63806f4d691e475cb51c528adfd6ba02a2ef9c041572b0bade4108af",
+      "sha1" : "ee4b4b37f56f1010f94cf3697b80a178f9183816",
+      "md5" : "48ac1af261e6b5e0d5a88fadebfbf288"
+    } ]
+  } ]
+}
